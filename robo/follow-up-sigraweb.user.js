@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Follow-Up Aduana ⇄ Sigraweb
 // @namespace    jefflino7.follow-up
-// @version      1.0.1
+// @version      1.0.2
 // @description  Lê os processos de importação do Sigraweb e mantém o Follow-Up Operacional atualizado em tempo real.
 // @match        https://app.sigraweb.com/*
 // @require      https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js
@@ -65,14 +65,17 @@ async function gravar(linhas){const por={};linhas.forEach(r=>{const k=chave(r.co
 async function remover(chaves){const por={};chaves.forEach(k=>{const l=lote(k);(por[l]=por[l]||[]).push(new FP('p',k),FV.delete())});const b=db.batch();Object.keys(por).forEach(l=>b.update(db.collection('fu_lotes').doc(l),...por[l]));if(Object.keys(por).length)await b.commit()}
 
 /* ---------- leitura do Sigraweb ---------- */
-const F_ABERTOS=[[{campo:'cancelado',operacao:'pendente',valores:null},{campo:'dtCriacao',operacao:'Ultimos 6 meses',valores:[]},{campo:'dtModificacao',operacao:'ordem',valores:['decrescente']}],
-  [{campo:'cancelado',operacao:'pendente',valores:null},{campo:'dtFechamento',operacao:'pendente',valores:null},{campo:'dtCriacao',operacao:'ano passado',valores:[]},{campo:'dtModificacao',operacao:'ordem',valores:['decrescente']}]];
+const F_ABERTOS=[[{campo:'cancelado',operacao:'pendente',valores:null},{campo:'dtCriacao',operacao:'Ultimos 6 meses',valores:[]},{campo:'id',operacao:'ordem',valores:['decrescente']}],
+  [{campo:'cancelado',operacao:'pendente',valores:null},{campo:'dtFechamento',operacao:'pendente',valores:null},{campo:'dtCriacao',operacao:'ano passado',valores:[]},{campo:'id',operacao:'ordem',valores:['decrescente']}]];
 async function ciclo(completo,limite){if(R.rodando)return;R.rodando=true;R.erro='';const t0=Date.now();let lidos=0,alt=0;const est=(await db.collection('fu_robo').doc('estado').get()).data()||{},marca=completo?'':String(est.marca||''),novaMarca=[marca];
-  const vistos=new Map();
-  try{for(const f of F_ABERTOS){try{for(let pg=0;pg<60;pg++){status((completo?'Leitura completa':'Buscando mudanças')+' · página '+(pg+1));const it=await lista(f,pg);if(!it.length)break;let parar=false;
-        let novos=0;for(const x of it){if(!x||!x.id)continue;if(!vistos.has(x.id))novos++;const mod=String(x.dtModificacao||'');if(!completo&&marca&&mod&&mod<=marca){parar=true;break}if(!vistos.has(x.id))vistos.set(x.id,x);if(mod>novaMarca[0])novaMarca[0]=mod}
-        if(!novos)break;if(parar||PAG.ultimo||(PAG.tam&&it.length<PAG.tam)||(limite&&vistos.size>=limite))break;await sleep(ESPERA)}}catch(er){if(f===F_ABERTOS[0])throw er;console.warn('[Follow-Up] filtro extra falhou',er)}
-      if(limite&&vistos.size>=limite)break}
+  const vistos=new Map(),diag=[];let guardados=null;
+  if(!completo&&!limite){guardados=new Map();const sn=await db.collection('fu_lotes').get();sn.forEach(d=>{const pp=(d.data()||{}).p||{};Object.keys(pp).forEach(k=>{const r=pp[k]||{};if(r.idsigra)guardados.set(String(r.idsigra),String(r.__mod||''))})})}
+  try{for(const f of F_ABERTOS){let paginas=0;try{for(let pg=0;pg<80;pg++){status((completo?'Leitura completa':'Buscando mudanças')+' · página '+(pg+1)+' · '+vistos.size+' processos');const it=await lista(f,pg);paginas++;if(!it.length)break;
+        let novos=0;for(const x of it){if(!x||!x.id)continue;if(!vistos.has(x.id)){novos++;vistos.set(x.id,x)}const mod=String(x.dtModificacao||'');if(mod>novaMarca[0])novaMarca[0]=mod}
+        if(!novos||PAG.ultimo||it.length<50||(limite&&vistos.size>=limite))break;await sleep(ESPERA)}}catch(er){if(f===F_ABERTOS[0])throw er;console.warn('[Follow-Up] filtro extra falhou',er)}
+      diag.push(paginas+' pág.');if(limite&&vistos.size>=limite)break}
+    if(guardados){for(const [id,x] of [...vistos]){const g=guardados.get(String(id)),mod=String(x.dtModificacao||'');if(g!==undefined&&mod&&g===mod)vistos.delete(id)}}
+    R.diag=diag.join(' + ')+' na lista';
     const ids=[...vistos.keys()].slice(0,limite||1e9),linhas=[];
     for(let i=0;i<ids.length;i++){status('Lendo processo '+(i+1)+' de '+ids.length);let p;try{p=await detalhe(ids[i])}catch(e){p=vistos.get(ids[i])}if(p&&p.codigo&&!p.cancelado){linhas.push(mapear(p));lidos++}
       if(!limite&&linhas.length>=40){await gravar(linhas.splice(0));}await sleep(ESPERA)}
@@ -80,7 +83,7 @@ async function ciclo(completo,limite){if(R.rodando)return;R.rodando=true;R.erro=
     if(linhas.length)await gravar(linhas);alt=lidos;
     if(completo){status('Limpando encerrados antigos…');const corte=new Date(Date.now()-120*864e5).toISOString().slice(0,10),velhos=[];const s=await db.collection('fu_lotes').get();s.forEach(d=>{const p=(d.data()||{}).p||{};Object.keys(p).forEach(k=>{const r=p[k]||{},fim=r.encerr||r.entrega||'';if(fim&&fim<corte)velhos.push(k)})});if(velhos.length)await remover(velhos)}
     const up={marca:novaMarca[0]||marca,ultima:{em:FV.serverTimestamp(),por:R.user.uid,ini:R.ini||'',lidos,alterados:alt,seg:Math.round((Date.now()-t0)/1000),erro:''}};if(completo)up.completa={em:FV.serverTimestamp(),dia:new Date().toISOString().slice(0,10)};
-    await db.collection('fu_robo').doc('estado').set(up,{merge:true});R.ult=Date.now();R.lidos=lidos;R.alt=alt;status((completo?'Leitura completa':'Atualizado')+': '+alt+' processos às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))}
+    await db.collection('fu_robo').doc('estado').set(up,{merge:true});R.ult=Date.now();R.lidos=lidos;R.alt=alt;status((completo?'Leitura completa':'Atualizado')+': '+alt+' processos às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+' ('+(R.diag||'')+')')}
   catch(e){R.erro=String(e&&e.message||e);status('Erro: '+R.erro);try{await db.collection('fu_robo').doc('estado').set({ultima:{em:FV.serverTimestamp(),por:R.user.uid,ini:R.ini||'',erro:R.erro}},{merge:true})}catch(_){}}
   finally{R.rodando=false;pintar()}}
 
