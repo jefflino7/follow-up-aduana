@@ -137,7 +137,7 @@ const hOrig=header;header=function(A){let h=hOrig(A);
   h=h.replace(/<span class="chip red" style="align-self:center">Só visualização<\/span><button class="pri" data-a="lgin">Entrar<\/button>/,N.user?'<span class="chip" style="align-self:center">Só leitura</span><button data-a="lgout">Sair</button>':'');
   const on=N.online.filter(o=>o.id!==S.me&&o.ini);if(on.length)h=h.replace('<div class="acts">',`<div class="acts"><span class="usel" title="${esc(on.map(o=>o.nome).join(', '))} online">${on.slice(0,6).map(o=>`<b class="chip grn" style="font-weight:600">${esc(o.ini)}</b>`).join('')}${on.length>6?`<span class="note">+${on.length-6}</span>`:''}</span>`);
   return h};
-const mOrig=menu;menu=function(A){if(S.v==='imp'||S.v==='mapa')S.v='geral';let h=mOrig(A);h=h.replace(/<button data-a="v" data-x="imp"[^]*?<\/button>/,'').replace(/<button data-a="v" data-x="mapa"[^]*?<\/button>/,'').replace(/<span>Compartilhar[^<]*<\/span>/,'<span>Robô Sigraweb</span>');
+const mOrig=menu;menu=function(A){if(S.v==='imp'||S.v==='mapa')S.v='geral';if(S.v==='sf')S.v='en';let h=mOrig(A);h=h.replace(/<button data-a="v" data-x="imp"[^]*?<\/button>/,'').replace(/<button data-a="v" data-x="mapa"[^]*?<\/button>/,'').replace(/<span>Compartilhar[^<]*<\/span>/,'<span>Robô Sigraweb</span>');
   const r=N.robo&&N.robo.ultima,em=r&&tms(r.em),ha=em?Math.round((Date.now()-em)/60e3):null;
   h=h.replace(/<div class="foot">[^]*<\/div><\/aside>$/,`<div class="foot"><strong>Sigraweb · tempo real</strong><span>${S.rows.length.toLocaleString('pt-BR')} processos</span><span class="sy">${ha===null?'Robô ainda não leu o Sigraweb':'Robô leu o Sigraweb '+(ha<1?'agora':'há '+(ha<60?ha+' min':Math.round(ha/60)+' h'))}</span></div></aside>`);return h};
 redraw();
