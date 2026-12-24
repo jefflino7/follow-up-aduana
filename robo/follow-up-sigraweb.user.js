@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Follow-Up Aduana ⇄ Sigraweb
 // @namespace    jefflino7.follow-up
-// @version      1.2.0
+// @version      1.2.1
 // @description  Lê os processos de importação do Sigraweb e mantém o Follow-Up Operacional atualizado em tempo real.
 // @match        https://app.sigraweb.com/*
 // @require      https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js
@@ -55,8 +55,8 @@ function mapear(p){const c=p.cctMaritimo||p.cct||{},fat=(p.faturas||[])[0],conts
   const r={codigo:p.codigo,idsigra:String(p.id),importador:nome(p.parceiro),ref:p.codigoCliente,exportador:fat?nome(fat.fornecedor)||fat.exportadorOperacional:c.embarcadorEstrangeiro,pais:nome(p.paisProcedencia),
     bl:p.docCarga,ce:p.ceMercante&&p.ceMercante!=='0'?p.ceMercante:'',bldata:dia(c.dtEmissao||p.dtEmbarque),navio:p.nomeVeiculo,porto:p.localEmbarque,etd:dia(p.dtEmbarque||p.dtPrevisaoEmbarque),eta:dia(p.dtPrevisaoChegada),
     chegada:dia(p.dtChegadaBrasil),presenca:dia(p.dtPresencaCarga),armazem:nome(p.recinto),entrada:dia(p.dtEntradaRecinto),registro:dia(p.dtRegistro),duimp:p.cdDi,canal:p.canalRfb,desemb:dia(p.dtLiberacao),
-    icms:dia(p.dtExoneracaoIcms||p.dtExoneracao),transp:nome(p.transportadorLocal)||nome(p.transportador),agend:dia(p.dtLiberacaoCarregamento),entrega:dia(p.dtEntregaTransportador||p.dtChegadaCliente),
-    fatura:dia(p.dtEmissaoFaturamento),encerr:dia(p.dtEncerramento||p.dtFechamento),pend:p.ultimaPendencia,descricao:p.observacao,status:p.status,stduimp:p.impStatusDuimp,modal:modal(p),
+    icms:dia(p.dtExoneracaoIcms||p.dtExoneracao),transp:nome(p.transportador)||nome(p.transportadorLocal),agend:dia(p.dtLiberacaoCarregamento),entrega:dia(p.dtEntregaTransportador||p.dtChegadaCliente),
+    fatura:dia(p.dtFaturamento||p.dtEmissaoFaturamento),encerr:dia(p.dtFechamento),pend:p.ultimaPendencia,descricao:p.observacao,status:p.status,stduimp:p.impStatusDuimp,modal:modal(p),
     analista:nome(p.analistaDespachante),criacao:dia(p.dtCriacao),lcl:p.tipoCarga,cont:conts.map(x=>x.numero||x.nrContainer||x.codigo).filter(Boolean).join(' / '),tamcont:tam.map(t=>t+"'").join(' / '),
     numdata:nums.length?dia(nums[0].dtCriacao):'',numval:nums.length?'R$ '+nums.reduce((a,n)=>a+Number(n.valorBrl||0),0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'',
     fatcom:fatDocs.join(', ')};
