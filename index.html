@@ -216,6 +216,7 @@ td.stick>a.cod,td>a.cod{display:inline-flex;align-items:center;gap:3px;color:var
 .chip.et-fa{background:var(--calc-bg);color:var(--calc,#6b4fa8)}.cqtog{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.cqtog button{border:0;border-radius:0;min-height:32px;padding:0 12px}.cqtog button.on{background:var(--accent);color:#fff}.cqst{font-size:14px}.cqst b{font-weight:600}.cqnum.pend{color:#b42318;font-weight:600}.cqdl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:14px}.cqdl dt{color:var(--muted)}.cqdl dd{margin:0}.cqbtn{font-weight:600}
 @media (max-width:760px){.cqcols{grid-template-columns:1fr}.cqbar small{display:none}}
 @media (min-width:761px){.tabview #tw th,.tabview #tw td{padding:3px 9px}.tabview #tw td input,.tabview #tw td select{min-height:26px;height:26px;padding:0 6px;font-size:12.5px}.tabview #tw td{font-size:12.5px;line-height:1.25}.tabview #tw td .c{line-height:1.25}.tabview #tw td .obsb,.tabview #tw td button{min-height:24px;padding-top:0;padding-bottom:0}}
+td[data-falta]{background:#FFF1C2!important;box-shadow:inset 0 0 0 1px #E0A100}
 </style>
 <div id="app"><p>Carregando…</p></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -248,7 +249,8 @@ f('bldata','Data BL/HAWB','q','pr','d',['DATA BL HAWB','DATA BL','DATA CONHECIME
 f('navio','Navio','n','pr','t',['EMBARCACAO','NOME DO NAVIO']),
 f('bandeira','Bandeira','c','pr','t',['BANDEIRA','BANDEIRA DO NAVIO']),
 f('porto','Porto/Aeroporto de Embarque','p','pr','t',['PORTO DE EMBARQUE','AEROPORTO DE EMBARQUE','PORTO AEROPORTO DE EMBARQUE','LOCAL DE EMBARQUE','ORIGEM']),
-f('etd','ETD','p','pr','d',['DATA ETD','PREVISAO DE EMBARQUE']),
+f('prevemb','Previsão de embarque','p','pr','d',['PREVISAO DE EMBARQUE','PREVISAO EMBARQUE','DATA PREVISAO EMBARQUE']),
+f('etd','Embarque (ETD)','p','pr','d',['DATA ETD','DATA EMBARQUE','EMBARQUE']),
 f('eta','Previsão de Chegada','p','pr','d',['ETA','DATA ETA','PREVISAO DE CHEGADA']),
 f('transit','Transit time','c','pr'),
 f('dest','Data redestinação','n','pr','d',['DATA DESTINACAO','DESTINACAO']),
@@ -301,8 +303,8 @@ const EXTRA=f('analista','Analista responsável','p','x','t',['ANALISTA','RESPON
 const IMPF=[...F,EXTRA,...FC.filter(x=>x.o!=='c'&&x.k!=='inicio')];
 const SEG=['','Aguardando liberação','Sim','Não'],LCL=['','LCL','FCL'],MODAIS=['Marítimo','Aéreo','Rodoviário'];
 const BASEC=['codigo','importador','ref','exportador','bl','navio','bandeira','cont','tamcont','lcl','porto'],DATASC=['chegada','presenca','registro','duimp','canal'];
-const COLS={ab:['codigo','importador','ref','exportador','criacao','porto','etd','eta','pais','modal','seguro','numdata','numval','obs','pend','status'],
-pr:[...BASEC,'descricao','etd','eta','pais','seguro','transp','obs','pend','modal','status'],
+const COLS={ab:['codigo','importador','ref','exportador','criacao','porto','prevemb','etd','eta','pais','modal','seguro','numdata','numval','obs','pend','status'],
+pr:[...BASEC,'descricao','prevemb','etd','eta','pais','seguro','transp','obs','pend','modal','status'],
 ch:[...BASEC,'chegada','presenca','pais','armazem','seguro','transp','obs','pend','modal','status'],
 re:[...BASEC,...DATASC,'stduimp','pais','armazem','seguro','transp','obs','pend','modal','status'],
 de:[...BASEC,...DATASC,'stduimp','desemb','pais','armazem','seguro','transp','agend','obs','pend','modal','status'],
@@ -398,7 +400,7 @@ function stage(r){const h=k=>isISO(val(r,k));if(h('encerr')||norm(val(r,'status'
 /* quando o processo entrou na etapa atual (para o prazo) */
 const ENTRA={ab:r=>val(r,'criacao'),pr:r=>val(r,'eta'),ch:r=>val(r,'presenca')||val(r,'chegada'),re:r=>val(r,'registro'),de:r=>val(r,'desemb'),en:r=>val(r,'entrega')||val(r,'saida')||val(r,'agend'),fa:r=>val(r,'solfech'),ok:r=>val(r,'encerr')};
 const PRAZO0={ab:15,pr:1,ch:2,re:3,de:2,en:3,sf:3,fa:5};
-const ACAO={ab:['etd','Informar o embarque (BL)'],pr:['chegada','Lançar a chegada no Brasil'],ch:['registro','Registrar a DUIMP'],re:['desemb','Acompanhar canal até o desembaraço'],de:['agend','Liberar para carregamento'],en:['solfech','Entregar e lançar a Solicitação de fechamento (Sigraweb › Follow-up › Conclusão)'],fa:['encerr','Faturar e fechar no financeiro']};
+const ACAO={ab:['etd','Confirmar o embarque (data e BL) e a previsão de chegada'],pr:['chegada','Lançar a chegada no Brasil'],ch:['registro','Registrar a DUIMP'],re:['desemb','Acompanhar canal até o desembaraço'],de:['agend','Liberar para carregamento'],en:['solfech','Entregar e lançar a Solicitação de fechamento (Sigraweb › Follow-up › Conclusão)'],fa:['encerr','Faturar e fechar no financeiro']};
 function prazoDe(st){const c=(S.fun&&S.fun.prazos)||{};return Number.isFinite(+c[st])&&c[st]!==''?+c[st]:PRAZO0[st]}
 function naEtapa(r){const st=stage(r),e=ENTRA[st]&&ENTRA[st](r);if(st==='ok'||!isISO(e))return{st,dias:null,atraso:0};const d=dif(hoje(),e),p=prazoDe(st);return{st,dias:d,prazo:p,atraso:Math.max(0,d-p)}}
 const conts=r=>String(val(r,'cont')).split(/[\/;,]+/).map(s=>s.trim()).filter(Boolean);
@@ -412,7 +414,7 @@ const RULES=[
 {id:'dest',t:'Redestinação',l:'Redestinação sem data antes da chegada',q:'Dias antes da chegada',days:5,u:2,o:'definida'},
 {id:'chegada',t:'Chegada',l:'ETA passou e a chegada não foi lançada',q:'Dias após o ETA',days:1,u:1},
 {id:'numsol',t:'Numerário',l:'Numerário não solicitado antes da chegada',q:'Dias antes do ETA',days:10,u:1},
-{id:'numrec',t:'Numerário',l:'Numerário solicitado e não recebido',q:'Dias após a solicitação',days:3,u:1},
+{id:'numrec',t:'Numerário',l:'Numerário solicitado e não recebido (desligado até o financeiro lançar recebimentos no Sigraweb)',q:'Dias após a solicitação',days:3,u:1,off:true},
 {id:'descarga',t:'Container',l:'Carga chegou e o container está sem descarga',q:'Dias após a chegada',days:1,u:1},
 {id:'contdados',t:'Container',l:'Container sem free time ou tarifa',q:'Dias após a descarga',days:0,u:1},
 {id:'registro',t:'Registro',l:'Presença de carga sem registro da DUIMP',q:'Dias após a presença',days:2,u:1},
@@ -423,15 +425,19 @@ const RULES=[
 {id:'arm',t:'Armazenagem',l:'Armazenagem perto do vencimento sem pagamento',q:'Dias antes do vencimento',days:3,u:2},
 {id:'venc',t:'Free time',l:'Free time perto do vencimento sem devolução',q:'Dias antes do vencimento',days:3,u:2},
 {id:'dem',t:'Demurrage',l:'Free time vencido sem devolução',q:'Dias após o vencimento',days:0,u:2},
+{id:'embvenc',t:'Embarque',l:'Previsão de embarque venceu e o embarque não foi lançado',q:'Dias após a previsão de embarque',days:1,u:2},
+{id:'semeta',t:'ETA',l:'Embarcado sem previsão de chegada (ETA)',q:'Dias após o embarque',days:0,u:2},
 {id:'etamud',t:'ETA alterado',l:'Previsão de chegada mudou (navio, CE Mercante)',q:'Dias que o aviso fica após a mudança',days:3,u:1},
 {id:'semfech',t:'Fechamento',l:'Entregue sem solicitação de fechamento',q:'Dias após a entrega',days:3,u:2},
 {id:'dig',t:'Digitação',l:'Processo aberto sem digitação',q:'Dias após a criação',days:2,u:1},
 {id:'resp',t:'Responsável',l:'Processo sem responsável',q:'',days:null,u:1},
 ];
-const rc=id=>{const d=RULES.find(x=>x.id===id),c=S.rc[id]||{};return{on:c.on!==false,days:Number.isFinite(c.days)?c.days:d.days}};
+const antigo=r=>{const d=(S.dc&&S.dc.corte)||'2026-10-01',c=val(r,'criacao');return isISO(c)&&c<d&&stage(r)!=='ok'};
+const alertaNovo=r=>{const d=(S.dc&&S.dc.desde)||'2027-01-01',c=val(r,'criacao');return !isISO(c)||c>=d};
+const rc=id=>{const d=RULES.find(x=>x.id===id),c=S.rc[id]||{};return{on:c.on===undefined?!d.off:c.on!==false,days:Number.isFinite(c.days)?c.days:d.days}};
 function alerts(){const A=[],t=hoje(),temResp=S.rows.some(r=>val(r,'analista'));
   const P=(id,r,d,x)=>{const c=RULES.find(y=>y.id===id);A.push({id,r,d,t:c.t,u:c.u,...x})},on=id=>rc(id).on,D=id=>rc(id).days,dia=n=>n===1?'1 dia':n+' dias';
-  S.rows.forEach(r=>{const st=stage(r);if(st==='ok')return;const v=k=>val(r,k),eta=v('eta'),che=v('chegada'),ref=che||eta,fim=['fa','ok'].includes(st)||isISO(v('entrega'))||isISO(v('saida')),desp=['de','en','fa','ok'].includes(st);
+  S.rows.forEach(r=>{const st=stage(r);if(st==='ok'||antigo(r))return;const v=k=>val(r,k),eta=v('eta'),che=v('chegada'),ref=che||eta,fim=['fa','ok'].includes(st)||isISO(v('entrega'))||isISO(v('saida')),desp=['de','en','fa','ok'].includes(st);
     if(!fim&&isISO(ref)){const seg=v('seguro');if(on('seguro')&&v('modal')==='Marítimo'&&(seg===''||seg==='Aguardando liberação')&&dif(ref,t)<=D('seguro'))P('seguro',r,(seg?'Aguardando liberação.':'Não verificado.')+' A carga não pode carregar.',{fk:'seguro'});
       if(on('dest')&&v('modal')==='Marítimo'&&!v('dest')&&['dg','ab','pr','ch'].includes(st)&&dif(ref,t)<=D('dest')){const n=dif(ref,t);P('dest',r,n>=0?'Sem data de destinação a '+dia(n)+' da chegada.':'Sem data de destinação após a chegada.',{fk:'dest'})}}
     if(on('chegada')&&st==='pr'&&isISO(eta)&&dif(t,eta)>=D('chegada'))P('chegada',r,'ETA passou há '+dia(dif(t,eta))+' e a chegada não foi lançada.',{fk:'chegada'});
@@ -443,16 +449,18 @@ function alerts(){const A=[],t=hoje(),temResp=S.rows.some(r=>val(r,'analista'));
     const des=v('desemb');if((st==='de'||st==='en')&&isISO(des)){if(on('nfe')&&!v('nfe')&&dif(t,des)>=D('nfe'))P('nfe',r,'Desembaraçada há '+dia(dif(t,des))+' sem NF-e.',{fk:'nfe'});if(on('entrega')&&st==='de'&&dif(t,des)>=D('entrega'))P('entrega',r,'Desembaraçada há '+dia(dif(t,des))+' sem entrega agendada ou carregamento.',{fk:'agend'})}
     const va=v('vcarm');if(on('arm')&&!fim&&isISO(va)&&!v('pgarm')&&dif(va,t)<=D('arm')){const n=dif(va,t);P('arm',r,n>=0?'Armazenagem vence em '+dia(n)+' sem pagamento.':'Armazenagem vencida há '+dia(-n)+' sem pagamento.',{fk:'pgarm'})}
     const cri=v('criacao');if(on('dig')&&!fim&&!digitado(r)&&isISO(cri)&&dif(t,cri)>=D('dig')){const f=faltamDig(r);P('dig',r,'Aberto há '+dia(dif(t,cri))+' e ainda não digitado'+(f.length?'. Falta: '+f.join(', '):'')+'.',{dg:1})}
+    if(alertaNovo(r)){const pe=v('prevemb'),em=v('etd');if(on('embvenc')&&st==='ab'&&isISO(pe)&&!isISO(em)&&dif(t,pe)>=D('embvenc'))P('embvenc',r,'Previsão de embarque ('+br(pe)+') venceu há '+dia(dif(t,pe))+' e o embarque não foi lançado. Confirmar com o exportador/agente.',{fk:'etd'});
+      if(on('semeta')&&st==='pr'&&!isISO(v('eta'))){const b=isISO(em)?em:pe;if(!isISO(b)||dif(t,b)>=D('semeta'))P('semeta',r,'Embarcado'+(isISO(em)?' em '+br(em):'')+' sem previsão de chegada (ETA).',{fk:'eta'})}}
     if(on('etamud')&&v('modal')==='Marítimo'&&['ab','pr','ch'].includes(st)&&isISO(r.__etaMud)&&dif(t,r.__etaMud)<=D('etamud'))P('etamud',r,'ETA mudou de '+br(r.__etaAnt)+' para '+br(v('eta'))+' em '+br(r.__etaMud)+'.',{fk:'eta'});
     if(on('semfech')&&st==='en'){const e=v('saida')||v('entrega');if(isISO(e)&&dif(t,e)>=D('semfech'))P('semfech',r,'Entregue há '+dia(dif(t,e))+' e sem solicitação de fechamento.',{fk:'solfech'})}
     if(on('resp')&&temResp&&!fim&&!v('analista'))P('resp',r,'Processo sem responsável definido.',{});
     if(!naoMar(r))conts(r).forEach(n=>{const c=ct(r,n),ab=!isISO(c.dv);
-      if(on('descarga')&&!fim&&isISO(che)&&!isISO(c.de)&&dif(t,che)>=D('descarga'))P('descarga',r,n+': sem data de descarga.',{n,ck:'descarga'});
+      if(on('descarga')&&!fim&&isISO(che)&&!isISO(c.de)&&dif(t,che)>=D('descarga')&&dif(t,che)<=30)P('descarga',r,n+': sem data de descarga.',{n,ck:'descarga'});
       if(on('contdados')&&ab&&isISO(c.de)&&dif(t,c.de)>=D('contdados')){if(!Number.isFinite(num(c.fr)))P('contdados',r,n+': sem free time.',{n,ck:'free'});else if(!Number.isFinite(num(c.tar)))P('contdados',r,n+': sem tarifa por dia.',{n,ck:'tarifa'})}
       if(on('venc')&&ab&&c.venc){const f=dif(c.venc,t);if(f>=0&&f<=D('venc'))P('venc',r,n+': free time vence '+(f===0?'hoje':'em '+dia(f))+'.',{n,ck:'devol'})}
       if(on('dem')&&ab&&c.dias>0&&c.dias>=D('dem'))P('dem',r,n+': '+(c.dias===1?'1 dia excedente':c.dias+' dias excedentes')+(c.tot!==null?', '+usd(c.tot)+' até hoje':'')+'. Sem devolução.',{n,ck:'devol'})})});
   return A.sort((a,b)=>b.u-a.u)}
-function regras(){const A=alerts();return `<section class="box"><div class="head"><h2>Regras de alerta</h2><span class="note">Alterações valem na hora e ficam no Histórico</span></div><p class="note">Seguro e Destinação seguem o que foi definido. Os demais prazos são sugestões para a equipe validar.</p><div class="tw"><table><thead><tr><th>Ativa</th><th>Alerta</th><th>Prazo</th><th>Prioridade</th><th>Hoje</th><th>Origem</th></tr></thead><tbody>${RULES.map(x=>{const c=rc(x.id);return `<tr><td><input type="checkbox" id="ron_${x.id}" data-rid="${x.id}" data-rk="on" aria-label="Ativar: ${esc(x.l)}" style="min-height:0;width:auto"${c.on?' checked':''}></td><td style="min-width:260px">${esc(x.l)}</td><td style="white-space:nowrap">${x.days===null?'<span class="empty">Sem prazo</span>':`<input class="sm" style="width:60px" id="rdy_${x.id}" type="number" min="0" step="1" data-rid="${x.id}" data-rk="days" value="${c.days}" aria-label="${esc(x.q)}"> <span class="note">${esc(x.q.charAt(0).toLowerCase()+x.q.slice(1))}</span>`}</td><td><span class="chip ${x.u===2?'red':'o-n'}">${x.u===2?'Urgente':'Atenção'}</span></td><td class="mono">${A.filter(a=>a.id===x.id).length}</td><td style="color:var(--muted)">${x.o==='definida'?'Definida':'Sugestão'}</td></tr>`}).join('')}</tbody></table></div></section>`}
+function regras(){const A=alerts();return `<section class="box"><div class="head"><h2>Regras de alerta</h2><span class="note">Alterações valem na hora e ficam no Histórico</span></div><p class="note">Seguro e Redestinação seguem o que foi definido. Os demais prazos são sugestões para a equipe validar.</p><label style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span>Ignorar nos alertas, filas e prazos os processos criados antes de</span><input type="date" id="dccorte" data-dccorte="1" value="${esc((S.dc&&S.dc.corte)||'2026-10-01')}" style="width:auto"><span class="note" style="display:inline">(eles vão para Conferência › Antigos para revisar)</span></label><label style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span>Alertas de <b>Embarque</b> e <b>ETA</b> valem para processos criados a partir de</span><input type="date" id="dcdesde" data-dcdesde="1" value="${esc((S.dc&&S.dc.desde)||'2027-01-01')}" style="width:auto"></label><div class="tw"><table><thead><tr><th>Ativa</th><th>Alerta</th><th>Prazo</th><th>Prioridade</th><th>Hoje</th><th>Origem</th></tr></thead><tbody>${RULES.map(x=>{const c=rc(x.id);return `<tr><td><input type="checkbox" id="ron_${x.id}" data-rid="${x.id}" data-rk="on" aria-label="Ativar: ${esc(x.l)}" style="min-height:0;width:auto"${c.on?' checked':''}></td><td style="min-width:260px">${esc(x.l)}</td><td style="white-space:nowrap">${x.days===null?'<span class="empty">Sem prazo</span>':`<input class="sm" style="width:60px" id="rdy_${x.id}" type="number" min="0" step="1" data-rid="${x.id}" data-rk="days" value="${c.days}" aria-label="${esc(x.q)}"> <span class="note">${esc(x.q.charAt(0).toLowerCase()+x.q.slice(1))}</span>`}</td><td><span class="chip ${x.u===2?'red':'o-n'}">${x.u===2?'Urgente':'Atenção'}</span></td><td class="mono">${A.filter(a=>a.id===x.id).length}</td><td style="color:var(--muted)">${x.o==='definida'?'Definida':'Sugestão'}</td></tr>`}).join('')}</tbody></table></div></section>`}
 function filtered(st){const q=norm(S.q),al=S.pe?new Set(alerts().map(a=>a.r.codigo)):null;return S.rows.filter(r=>(!st||stage(r)===st)&&(st||!S.sit||(S.sit==='and'?stage(r)!=='ok':stage(r)==='ok'))&&(!S.dgf||!digitado(r))&&(!S.mf||(val(r,'modal')||'Não informado')===S.mf)&&(!S.an||val(r,'analista')===S.an)&&(!S.ca||val(r,'canal')===S.ca)&&(!al||al.has(r.codigo))&&(!q||norm([val(r,'codigo'),val(r,'importador'),val(r,'ref'),val(r,'exportador'),val(r,'duimp'),val(r,'bl')].join(' ')).includes(q)))}
 const uniq=k=>[...new Set(S.rows.map(r=>val(r,k)).filter(Boolean))].sort();
 const TIT={fila:['Minha fila','O que está com você agora, com os atrasados primeiro.'],fun:['Funções e prazos','Quem cuida de cada etapa, o que precisa preencher e o prazo de cada uma.'],conf:['Conferência','Dados errados ou incompletos. Corrija no Sigra e importe de novo.'],comp:['Compartilhar','Dados da equipe num arquivo da pasta do Dropbox.'],usr:['Usuários','Quem usa o sistema. As iniciais viram o visto do checklist.'],geral:['Painel','Selecione um item nos gráficos para filtrar. Todos os números acompanham.'],rel:['Relatórios','Escolha um relatório, aplique os filtros e copie a tabela para o Excel.'],todos:['Processos Aduana','Visão geral de todos os processos e campos.'],cont:['Container e Demurrage','Contagem por container, a partir da descarga ou do marco do contrato.'],regras:['Regras de alerta','Ative, desative e ajuste os prazos de cada alerta.'],nav:['Navios','Cadastro usado na lista suspensa da coluna Navio.'],hist:['Histórico','Quem alterou o quê, quando e o valor anterior.'],mapa:['Mapa de Campos','Origem de cada campo e situação no relatório do Sigra.'],imp:['Importar planilha','Traga os dados exportados do Sigra.']};
@@ -472,7 +480,7 @@ function barraFiltros(){const d=S.df,im=uniq('importador'),an=uniq('analista'),c
   const ativos=Object.keys(d).filter(k=>d[k]);
   return `<div class="fbar filters${S.fo?' fo':''}"><button class="so-cel" data-a="fo" aria-expanded="${S.fo}">${S.fo?'Ocultar filtros':'Mostrar filtros'}${ativos.length?' ('+ativos.length+')':''}</button>${sel('dfst','st','Todas as etapas',Object.keys(LAB).map(k=>[k,LAB[k]]))}${sel('dfim','im','Todos os importadores',im)}${sel('dfan','an','Todos os responsáveis',an)}${sel('dfca','ca','Todos os canais',ca)}${sel('dfmo','mo','Todos os modais',[...MODAIS,'Não informado'])}${sel('dfpe','per','Qualquer período',[['n7','ETA em 7 dias'],['n30','ETA em 30 dias'],['u30','ETA nos últimos 30 dias']].concat(d.per&&d.per[0]==='w'?[[d.per,'Semana selecionada']]:[]))}${ativos.map(k=>`<button class="fchip" data-a="df" data-k="${k}" data-x="${esc(d[k])}" aria-label="Remover filtro ${esc(nomes[k](d[k]))}">${esc(nomes[k](d[k]))} ×</button>`).join('')}${ativos.length?'<button data-a="dfclear">Limpar filtros</button>':''}</div>`}
 function geral(){const A=alerts(),rows=recorte(A),cods=new Set(rows.map(r=>r.codigo)),AF=A.filter(a=>cods.has(a.r.codigo)&&(!S.df.ti||a.t===S.df.ti)),urg=AF.filter(a=>a.u===2).length,and=rows.filter(r=>stage(r)!=='ok').length,che=rows.filter(r=>{const e=val(r,'eta');if(!isISO(e)||stage(r)!=='pr')return false;const n=dif(e,hoje());return n>=0&&n<=7}).length;
-  let dem=0;rows.forEach(r=>conts(r).forEach(n=>{const c=ct(r,n);if(c.tot)dem+=c.tot}));const tm=media(rows.map(r=>entre(r,'chegada','desemb'))),foraP=rows.map(r=>({r,e:naEtapa(r)})).filter(x=>x.e.atraso>0),foraEt=Object.keys(STG).filter(k=>k!=='ok').map(k=>({l:LAB[k],x:k,v:foraP.filter(x=>x.e.st===k).length,tip:LAB[k]+': '+foraP.filter(x=>x.e.st===k).length+' fora do prazo de '+prazoDe(k)+' dias'})),foraAn=contar(foraP.map(x=>x.r),r=>val(r,'analista')||'Sem responsável').slice(0,8);
+  let dem=0;rows.forEach(r=>conts(r).forEach(n=>{const c=ct(r,n);if(c.tot)dem+=c.tot}));const tm=media(rows.map(r=>entre(r,'chegada','desemb'))),foraP=rows.filter(r=>!antigo(r)).map(r=>({r,e:naEtapa(r)})).filter(x=>x.e.atraso>0),foraEt=Object.keys(STG).filter(k=>k!=='ok').map(k=>({l:LAB[k],x:k,v:foraP.filter(x=>x.e.st===k).length,tip:LAB[k]+': '+foraP.filter(x=>x.e.st===k).length+' fora do prazo de '+prazoDe(k)+' dias'})),foraAn=contar(foraP.map(x=>x.r),r=>val(r,'analista')||'Sem responsável').slice(0,8);
   const rSt=recorte(A,'st'),etapas=Object.keys(LAB).map(k=>({l:LAB[k],x:k,v:rSt.filter(r=>stage(r)===k).length,tip:`${LAB[k]}: ${rSt.filter(r=>stage(r)===k).length} processos`}));
   const rTi=recorte(A,'ti'),cTi=new Set(rTi.map(r=>r.codigo)),ti=contar(A.filter(a=>cTi.has(a.r.codigo)),a=>a.t);
   const rCa=recorte(A,'ca'),ca=contar(rCa,r=>val(r,'canal')||'Não informado');
@@ -587,7 +595,9 @@ function filters(){const an=uniq('analista'),ca=uniq('canal'),mods=[...MODAIS,..
 const lockedVal=(r,k)=>r[k]!==undefined&&r[k]!=='';
 const segCls=v=>v==='Sim'?'sg-ok':v==='Não'?'sg-no':v?'sg-ag':'sg-vz';
 function obsCel(r){const n=notas(r),u=n[n.length-1];return `<td><button class="obsb" data-a="obs" data-x="${esc(r.codigo)}" data-obs="${esc(r.codigo)}" aria-haspopup="dialog" aria-label="Observação de ${esc(r.codigo)}">${u?`${u.d?`<span class="mono">${br(u.d).slice(0,5)}</span> `:''}${esc(u.t)}${n.length>1?` <span class="obsn">+${n.length-1}</span>`:''}`:'<span class="empty">Adicionar</span>'}</button></td>`}
-function cell(r,fd,i){const v=val(r,fd.k),id=`e${i}_${fd.k}`;
+function cell(r,fd,i){const out=cell0(r,fd,i);if(val(r,fd.k)===''&&cobra(r,fd.k))return out.replace(/^<td/,'<td data-falta="1" title="Falta preencher no Sigraweb"');return out}
+function cobra(r,k){const st=stage(r);if(!alertaNovo(r))return false;return (st==='ab'&&(k==='prevemb'||k==='eta'))||(st==='pr'&&(k==='eta'||k==='etd'))}
+function cell0(r,fd,i){const v=val(r,fd.k),id=`e${i}_${fd.k}`;
   if(fd.fim){const m=fimMot(r);return `<td>${m?`<span class="chip ${m==='Encerrado'?'et-ab':'grn'}">${m}</span>`:''}</td>`}
   if(fd.dig)return digCel(r);
   if(fd.pseudo)return `<td><span class="chip et-${stage(r)}">${LAB[stage(r)]}</span></td>`;
@@ -623,9 +633,9 @@ function faixasBox(){const T=S.tarifas;let ini=1;return `<section class="box"><d
   <div class="tw"><table class="keep"><thead><tr><th>Faixa</th><th>Até o dia</th><th>USD por dia</th><th></th></tr></thead><tbody>${T.faixas.map((f,i)=>{const last=i===T.faixas.length-1,de=ini;ini=f.ate===''?ini:+f.ate+1;return `<tr><td style="white-space:nowrap">${last?`Do ${de}º dia em diante`:`Do ${de}º ao ${f.ate}º dia`}</td><td>${last?'<span class="note">sem limite</span>':`<input class="sm" data-tf="${i}" data-tk="ate" value="${esc(f.ate)}" aria-label="Até o dia, faixa ${i+1}">`}</td><td><input class="sm" data-tf="${i}" data-tk="v" value="${esc(f.v)}" aria-label="USD por dia, faixa ${i+1}"></td><td>${T.faixas.length>1?`<button class="lnk" data-a="tfdel" data-x="${i}">Remover</button>`:''}</td></tr>`}).join('')}</tbody></table></div><div class="acts" style="margin-top:8px"><button data-a="tfadd">Adicionar faixa</button></div></section>`}
 const lab=k=>(F.find(x=>x.k===k)||FC.find(x=>x.k===k)||{l:k}).l;
 const ORD=[['etd','eta'],['etd','chegada'],['chegada','presenca'],['chegada','registro'],['registro','desemb'],['desemb','agend'],['desemb','entrega']];
-const CTP={ordem:'Datas fora de ordem',futuro:'Data no futuro',invalida:'Valor inválido na planilha',navio:'Navio sem cadastro ou bandeira',vazio:'Campos mínimos vazios',fora:'Fora do último relatório'};
+const CTP={antigo:'Antigos para revisar',ordem:'Datas fora de ordem',futuro:'Data no futuro',invalida:'Valor inválido na planilha',navio:'Navio sem cadastro ou bandeira',vazio:'Campos mínimos vazios',fora:'Fora do último relatório'};
 function conferir(){const P=[],t=hoje(),ix={ab:1,pr:2,ch:3,re:4,de:5,en:6,sf:6,fa:6,ok:7};
-  S.rows.forEach(r=>{const st=stage(r);if(st==='ok')return;const ad=(tp,d)=>P.push({r,tp,d});
+  S.rows.forEach(r=>{const st=stage(r);if(st==='ok')return;const ad=(tp,d)=>P.push({r,tp,d});if(antigo(r)){ad('antigo','Aberto desde '+br(val(r,'criacao'))+' e ainda em '+LAB[st]+'. Atualize ou feche no Sigraweb.');return}
     ORD.forEach(([a,b])=>{const x=val(r,a),y=val(r,b);if(isISO(x)&&isISO(y)&&y<x)ad('ordem',lab(b)+' ('+br(y)+') é anterior a '+lab(a)+' ('+br(x)+')')});
     ['chegada','presenca','registro','desemb','entrega','fatura','encerr'].forEach(k=>{const v=val(r,k);if(isISO(v)&&v>t)ad('futuro',lab(k)+' em '+br(v)+', depois de hoje')});
     if(r.__bad)Object.keys(r.__bad).forEach(k=>ad('invalida',lab(k)+': veio "'+r.__bad[k]+'", ficou em branco'));
@@ -750,9 +760,9 @@ function popup(){if(!S.pop||S.v==='imp'||S.login)return'';const TOD=alerts(),A=p
 /* ---------- Funções, prazos e Minha fila ---------- */
 const COLAB0=['Adriana Bornato','Andre Maeda','Bruno Santana','Henrique','Denise Costa','Diego Farias','Fernando de Oliveira','Gutyer Borges','Hideo Iwai','Jefferson Lino','João Vitor','Lindemberg Ferreira','Mateus Costa','Giulia Vitória','Natércia Negreiros','Nilson Turchet','Patricia França','Luca Sanches','Vitor Turchet','Vitória Freitas'];
 const FUN0=[
-{id:'abe',nome:'Abertura e pré-embarque',etapas:['ab'],campos:['importador','exportador','ref','modal','porto','etd','eta','numdata','numrec'],cart:false},
+{id:'abe',nome:'Abertura e pré-embarque',etapas:['ab'],alertas:['embvenc','semeta'],campos:['importador','exportador','ref','modal','porto','prevemb','etd','eta','numdata','numrec'],cart:false},
 {id:'seg',nome:'Seguro',etapas:[],alertas:['seguro'],campos:['seguro'],cart:false},
-{id:'nav',nome:'Navios, CE Mercante, ETA e redestinação',etapas:['pr'],alertas:['chegada','etamud','dest'],campos:['navio','ce','eta','dest','chegada'],cart:false,modal:'Marítimo'},
+{id:'nav',nome:'Navios, CE Mercante, ETA e redestinação',etapas:['pr'],alertas:['chegada','etamud','dest','semeta'],campos:['navio','ce','eta','dest','chegada'],cart:false,modal:'Marítimo'},
 {id:'che',nome:'Chegada e presença',etapas:[],campos:['chegada','presenca','armazem'],cart:false},
 {id:'reg',nome:'Registro DUIMP',etapas:['ch','re'],campos:['registro','duimp','canal','icms'],cart:false},
 {id:'des',nome:'Transporte pós-desembaraço',etapas:['de','en'],campos:['transp','agend','nfe','saida','entrega','chegcli','solfech'],cart:false},
@@ -760,7 +770,7 @@ const FUN0=[
 {id:'fat',nome:'Faturamento',etapas:['fa'],campos:['fatura','encerr'],cart:false},
 {id:'ges',nome:'Gestão',etapas:['ab','pr','ch','re','de','en','fa'],campos:[],cart:false,todos:true}];
 const PESSOAS0={'Gutyer Borges':['seg'],'Andre Maeda':['nav'],'Henrique':['nav'],'Bruno Santana':['des'],'João Vitor':['des'],'Jefferson Lino':['ges']};
-function funCfg(){if(!S.fun||!Array.isArray(S.fun.funcoes))S.fun={v:4,funcoes:JSON.parse(JSON.stringify(FUN0)),prazos:{},equipe:COLAB0.map(n=>({nome:n,fn:PESSOAS0[n]?[...PESSOAS0[n]]:[]}))};
+function funCfg(){if(!S.fun||!Array.isArray(S.fun.funcoes))S.fun={v:5,funcoes:JSON.parse(JSON.stringify(FUN0)),prazos:{},equipe:COLAB0.map(n=>({nome:n,fn:PESSOAS0[n]?[...PESSOAS0[n]]:[]}))};
   const c=S.fun;if((c.v||1)<2){c.v=2;['seg','nav'].forEach(id=>{if(!c.funcoes.some(f=>f.id===id)){const f=FUN0.find(x=>x.id===id);c.funcoes.splice(1,0,JSON.parse(JSON.stringify(f)))}});
     const d=c.funcoes.find(f=>f.id==='des');if(d&&d.nome==='Desembaraço e entrega'){const n=FUN0.find(x=>x.id==='des');d.nome=n.nome;d.campos=[...n.campos]}
     const nv=c.funcoes.find(f=>f.id==='nav');if(nv&&nv.modal===undefined)nv.modal='Marítimo';const ch=c.funcoes.find(f=>f.id==='che');if(ch&&ch.etapas.join()==='pr'){ch.etapas=[];ch.campos=ch.campos.filter(k=>k!=='navio'&&k!=='eta')}
@@ -769,6 +779,7 @@ function funCfg(){if(!S.fun||!Array.isArray(S.fun.funcoes))S.fun={v:4,funcoes:JS
     Object.keys(PESSOAS0).forEach(n=>{const p=c.equipe.find(x=>x.nome===n);if(p&&!(p.fn||[]).length)p.fn=[...PESSOAS0[n]]});c.equipe.sort((x,y)=>x.nome.localeCompare(y.nome,'pt-BR'))}
   if((c.v||1)<3){c.v=3;const nv=c.funcoes.find(f=>f.id==='nav');if(nv){if(/^Navios, CE Mercante e ETA$/.test(nv.nome))nv.nome='Navios, CE Mercante, ETA e redestinação';nv.alertas=[...new Set([...(nv.alertas||[]),'dest'])];if(!nv.campos.includes('dest'))nv.campos.splice(3,0,'dest')}const ch=c.funcoes.find(f=>f.id==='che');if(ch)ch.campos=ch.campos.filter(k=>k!=='dest')}
   if((c.v||1)<4){c.v=4;c.funcoes.forEach(f=>{if(f.etapas.includes('sf')){f.etapas=f.etapas.filter(x=>x!=='sf');if(!f.etapas.includes('en'))f.etapas.push('en')}});const d=c.funcoes.find(f=>f.id==='des');if(d&&!d.campos.includes('solfech'))d.campos.push('solfech')}
+  if((c.v||1)<5){c.v=5;const ab=c.funcoes.find(f=>f.id==='abe');if(ab){ab.alertas=[...new Set([...(ab.alertas||[]),'embvenc','semeta'])];if(!ab.campos.includes('prevemb'))ab.campos.splice(ab.campos.indexOf('etd')>=0?ab.campos.indexOf('etd'):0,0,'prevemb')}const nv=c.funcoes.find(f=>f.id==='nav');if(nv)nv.alertas=[...new Set([...(nv.alertas||[]),'semeta'])]}
   return c}
 const nomeN=s=>norm(s).split(' ').filter(Boolean);
 function mesmaPessoa(a,b){const x=nomeN(a),y=nomeN(b);if(!x.length||!y.length)return false;return x[0]===y[0]&&(x.length===1||y.length===1||x[x.length-1]===y[y.length-1])}
@@ -777,7 +788,7 @@ function funcoesDe(p){const c=funCfg();return p?c.funcoes.filter(f=>(p.fn||[]).i
 function filaDe(p){return filaItens(p).map(x=>x.r)}
 const fOk=(f,r,p)=>(!f.cart||mesmaPessoa(val(r,'analista'),p.nome))&&(!f.modal||(val(r,'modal')||'')===f.modal);
 function filaItens(p){if(!p)return[];const fs=funcoesDe(p);if(!fs.length)return[];const al=fs.some(f=>(f.alertas||[]).length)?alerts():[],out=[],vis=new Set();
-  S.rows.forEach(r=>{const st=stage(r);if(st==='ok')return;const f=fs.find(f=>f.etapas.includes(st)&&fOk(f,r,p));if(f){out.push({r,f});vis.add(r.codigo)}});
+  S.rows.forEach(r=>{const st=stage(r);if(st==='ok'||antigo(r))return;const f=fs.find(f=>f.etapas.includes(st)&&fOk(f,r,p));if(f){out.push({r,f});vis.add(r.codigo)}});
   fs.forEach(f=>(f.alertas||[]).forEach(id=>al.filter(a=>a.id===id&&fOk(f,a.r,p)).forEach(a=>{const o=out.find(x=>x.r===a.r);if(o){(o.al=o.al||[]).push(a)}else{out.push({r:a.r,f,al:[a]});vis.add(a.r.codigo)}})));return out}
 function donos(st){const c=funCfg();return c.funcoes.filter(f=>!f.todos&&f.etapas.includes(st))}
 function faltaNa(r,st){const c=funCfg(),ks=new Set();donos(st).forEach(f=>f.campos.forEach(k=>ks.add(k)));const ac=ACAO[st];if(ac)ks.add(ac[0]);return[...ks].filter(k=>{if(MAR.has(k)&&naoMar(r))return false;return val(r,k)===''}).map(k=>(F.find(x=>x.k===k)||{l:k}).l)}
@@ -822,6 +833,8 @@ function grito(A){const eu=euEquipe();if(!eu)return'';const ids=new Set();funcoe
   return `<div class="grito" role="alert"><div class="gr-t"><b>⚠ ${L.length} ${L.length===1?'processo pede':'processos pedem'} ação: ${esc(tit)}</b><button data-a="v" data-x="fila">Abrir minha fila</button></div><ul>${L.slice(0,6).map(a=>`<li><button class="lnk" data-a="goproc" data-x="${esc(a.r.codigo)}">${esc(a.r.codigo)}</button> · ${esc(val(a.r,'importador'))} · ${esc(a.d)}</li>`).join('')}${L.length>6?`<li>e mais ${L.length-6}…</li>`:''}</ul></div>`}
 function funSalvar(log){funCfg();S.fun.t=Date.now();if(log)S.log.unshift({u:S.me||'',q:nowBr(),r:'Funções',f:log,a:'',b:''});save();redraw()}
 document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset)return;const c=S.fun?funCfg():null;
+  if(t.dataset.dccorte){if(isISO(t.value)){S.dc={...S.dc,corte:t.value};save();redraw()}return}
+  if(t.dataset.dcdesde){if(isISO(t.value)){S.dc={...S.dc,desde:t.value};save();redraw()}return}
   if(t.dataset.fila){S.filaDe=t.value||null;redraw();return}
   if(!c)return;
   if(t.dataset.pz){const v=t.value===''?'':Math.max(0,Math.round(+t.value));c.prazos[t.dataset.pz]=v;funSalvar('Prazo '+LAB[t.dataset.pz]+': '+v+' dias');return}
@@ -844,10 +857,10 @@ function cqNum(r){const sol=val(r,'numval'),rec=val(r,'numrec'),dt=val(r,'numdat
 function cqBarra(r){const a=passoAtual(r);return `<div class="cqbar" aria-label="Andamento: ${esc(LAB[stage(r)])}">${PASSOS.map((p,i)=>{const d=p[0]==='etd'?(embarcou(r)?val(r,'etd'):''):val(r,p[0]);return `<span class="${i<a?'ok':i===a?'at':''}" title="${esc(p[1])}${isISO(d)?': '+br(d):''}"><i></i><small>${esc(p[1])}</small></span>`}).join('')}</div>`}
 function cqLinha(r){const st=stage(r),eta=val(r,'eta'),ch=val(r,'chegada'),pend=val(r,'pend')||'';return `<button class="cqrow" data-a="cqsel" data-x="${esc(r.codigo)}"><div class="cqh"><b class="mono">${esc(r.codigo)}</b><span class="chip et-${st}">${esc(LAB[st])}</span><span class="note">${esc(val(r,'ref')?'Ref. '+val(r,'ref'):'')}</span><span class="note" style="margin-left:auto">${isISO(ch)?'Chegou '+br(ch):isISO(eta)?'ETA '+br(eta):''}${val(r,'navio')&&!naoMar(r)?' · '+esc(val(r,'navio')):''}${val(r,'canal')?' · Canal '+esc(val(r,'canal')):''}</span></div>${val(r,'status')?`<div class="cqst">Status: <b>${esc(val(r,'status'))}</b></div>`:''}${cqBarra(r)}${cqNum(r)||pend?`<div class="note" style="display:flex;flex-wrap:wrap;gap:6px 14px">${cqNum(r)}${pend?`<span>Última pendência: ${esc(pend)}</span>`:''}</div>`:''}</button>`}
 function cqTexto(rs){const L=[];rs.forEach(r=>{const st=stage(r),x=[];x.push(r.codigo+(val(r,'ref')?' (Ref. '+val(r,'ref')+')':'')+': '+(val(r,'status')||LAB[st]));if(isISO(val(r,'chegada')))x.push('chegou em '+br(val(r,'chegada')));else if(isISO(val(r,'eta')))x.push('previsão de chegada '+br(val(r,'eta')));if(val(r,'navio')&&!naoMar(r))x.push('navio '+val(r,'navio'));if(isISO(val(r,'registro')))x.push('registrada em '+br(val(r,'registro'))+(val(r,'canal')?', canal '+val(r,'canal').toLowerCase():''));if(isISO(val(r,'desemb')))x.push('desembaraçada em '+br(val(r,'desemb')));if(isISO(val(r,'entrega')))x.push('entregue em '+br(val(r,'entrega')));if(val(r,'numval'))x.push('numerário solicitado '+val(r,'numval')+(val(r,'numrec')?', recebido '+val(r,'numrec'):', ainda não recebido'));L.push('• '+x.join(', ')+'.')});return L.join('\n')}
-function cqDetalhe(r){const st=stage(r),ev=[['Criação','criacao'],['Embarque','etd'],['Previsão de chegada (ETA)','eta'],['Chegada no Brasil','chegada'],['Presença de carga','presenca'],['Registro da DUIMP','registro'],['Desembaraço','desemb'],['Liberação p/ carregamento','agend'],['Saída do recinto','saida'],['Entrega','entrega'],['Chegada no importador','chegcli'],['Solicitação de fechamento','solfech'],['Fechamento','encerr']].filter(e=>e[1]!=='etd'||embarcou(r));
+function cqDetalhe(r){const st=stage(r),ev=[['Criação','criacao'],['Previsão de embarque','prevemb'],['Embarque','etd'],['Previsão de chegada (ETA)','eta'],['Chegada no Brasil','chegada'],['Presença de carga','presenca'],['Registro da DUIMP','registro'],['Desembaraço','desemb'],['Liberação p/ carregamento','agend'],['Saída do recinto','saida'],['Entrega','entrega'],['Chegada no importador','chegcli'],['Solicitação de fechamento','solfech'],['Fechamento','encerr']].filter(e=>e[1]!=='etd'||embarcou(r));
   const info=[['Importador','importador'],['Ref. cliente','ref'],['Exportador','exportador'],['Modal','modal'],['BL/AWB','bl'],['Navio','navio'],['CE Mercante','ce'],['Container','cont'],['Recinto','armazem'],['DUIMP','duimp'],['Canal','canal'],['Transportadora','transp']].filter(x=>val(r,x[1])&&!(MAR.has(x[1])&&naoMar(r)));
   return `<div class="cqdet"><div class="cqh"><button class="lnk" data-a="cqvolta">← Voltar</button><b class="mono" style="font-size:18px">${esc(r.codigo)}</b><span class="chip et-${st}">${esc(LAB[st])}</span>${r.idsigra?`<a class="cod" style="margin-left:auto" href="https://app.sigraweb.com/#/importacao/${esc(r.idsigra)}" target="_blank" rel="noopener">Abrir no Sigraweb ↗</a>`:''}</div>${val(r,'status')?`<div class="cqst" style="font-size:16px">Status: <b>${esc(val(r,'status'))}</b></div>`:''}${cqBarra(r)}
-  <div class="cqcols"><div><h3>Andamento</h3><ol class="cqtl">${ev.map(e=>{const d=val(r,e[1]);return `<li class="${isISO(d)?'ok':''}"><span>${esc(e[0])}</span><b class="mono">${isISO(d)?br(d):'—'}</b></li>`}).join('')}</ol></div>
+  <div class="cqcols"><div><h3>Andamento</h3><ol class="cqtl">${ev.map(e=>{const d=val(r,e[1]);const nf=!isISO(d)&&['prevemb','eta'].includes(e[1])&&['ab','pr'].includes(st);return `<li class="${isISO(d)?'ok':''}"><span>${esc(e[0])}</span><b class="mono"${nf?' style="color:#b42318"':''}>${isISO(d)?br(d):nf?'não informada':'—'}</b></li>`}).join('')}</ol></div>
   <div><h3>Numerário</h3><dl class="cqdl"><dt>Solicitado</dt><dd>${esc(val(r,'numval'))||'—'}${isISO(val(r,'numdata'))?' em '+br(val(r,'numdata')):''}</dd><dt>Recebido</dt><dd>${val(r,'numrec')?esc(val(r,'numrec')):(val(r,'numval')?'<b style="color:#b42318">Não recebido</b>':'—')}</dd></dl><h3>Dados</h3><dl class="cqdl">${info.map(x=>`<dt>${esc(x[0])}</dt><dd>${esc(val(r,x[1]))}</dd>`).join('')}</dl>${val(r,'pend')?`<h3>Última pendência</h3><p>${esc(val(r,'pend'))}</p>`:''}${notas(r).length?`<h3>Observação da equipe</h3><p>${esc(notas(r).slice(-1)[0].t)}</p>`:''}</div></div>
   <div class="acts"><button data-a="cqcopia" data-x="${esc(r.codigo)}" class="pri">Copiar resposta para o cliente</button></div></div>`}
 function cqResultado(){const q=S.cq||'';if(S.cqSel){const r=S.rows.find(x=>x.codigo===S.cqSel);if(r)return cqDetalhe(r)}

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Follow-Up Aduana ⇄ Sigraweb
 // @namespace    jefflino7.follow-up
-// @version      1.6.0
+// @version      1.7.0
 // @description  Lê os processos de importação do Sigraweb e mantém o Follow-Up Operacional atualizado em tempo real.
 // @match        https://app.sigraweb.com/*
 // @require      https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js
@@ -22,7 +22,7 @@ const CFG=window.FU_FIREBASE_ROBO||/*CONFIG*/{
   messagingSenderId: "190832528163",
   appId: "1:190832528163:web:38372dcdbcf580775e1a96"
 }/*FIM*/;
-const VER='1.6.0',EMP='106827',API='https://api.sigraweb.com',CICLO=10*60e3,LEASE=4*60e3,NL=16,ESPERA=350;
+const VER='1.7.0',EMP='106827',API='https://api.sigraweb.com',CICLO=10*60e3,LEASE=4*60e3,NL=16,ESPERA=350;
 const chave=c=>String(c).replace(/[^A-Za-z0-9-]/g,'_'),lote=k=>{let h=0;for(const ch of k)h=(h*31+ch.charCodeAt(0))>>>0;return String(h%NL)};
 const pad=n=>String(n).padStart(2,'0'),dia=s=>{if(!s)return'';const t=new Date(s);return isNaN(t)?'':t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),ABA=Math.random().toString(36).slice(2,10),tms=v=>v&&v.toMillis?v.toMillis():typeof v==='number'?v:0;
@@ -38,7 +38,7 @@ const BASE=()=>{try{return (window.options&&options.api&&options.api.base_url)||
 /* lista vem do painel Follow-Up Operacional do Sigra Insights (mesma consulta da aba Processos Aduana) */
 const PX='-public-id.-public-processo.id.';
 const CONSULTA={tabela:'imp_processo',colunas:[PX+'codigo',PX+'id_parceiro.-public-sis_empresa.id.nome',PX+'codigo_cliente','@exportadores','-public-id_pais_procedencia.-global-sx_pais.id.nome','doc_carga','dt_embarque','nome_veiculo','local_embarque','dt_previsao_chegada','dt_chegada_brasil','dt_presenca_carga','-public-id_recinto.-global-sx_recinto.id.nome',PX+'dt_registro','cd_di',PX+'canal_rfb','dt_liberacao','-public-id_transportador.-public-op_transportador_nacional.id.nome','dt_entrega_transportador','@container_numeros','tipo_carga',PX+'ultima_pendencia','observacao','@status','status',PX+'dt_fechamento','-public-id_modal.-global-sx_modal.id.nome',PX+'id_analista_despachante.-public-sis_usuario.id.nome'],ordenacao_coluna:PX+'codigo',ordenacao_direcao:'DESC',limite:500};
-const EXTRAS=[PX+'dt_solicitacao_fechamento',PX+'dt_fechamento','dt_chegada_cliente','dt_saida_recinto','dt_liberacao_carregamento'];let extrasOk=null;
+const EXTRAS=['dt_previsao_embarque',PX+'dt_solicitacao_fechamento',PX+'dt_fechamento','dt_chegada_cliente','dt_saida_recinto','dt_liberacao_carregamento'];let extrasOk=null;
 async function pedir(cols,pagina){const H=svc('$http');return (await H({method:'POST',url:BASE()+'/empresa/'+EMP+'/painel-controle/widget-dados',data:{tipo:'tabela',consulta:Object.assign({},CONSULTA,{colunas:[...CONSULTA.colunas.filter(c=>!EXTRAS.includes(c)),...cols]}),filtros_painel:[],pagina:pagina},timeout:6e4})).data}
 async function testarExtras(){const ok=[];for(const c of EXTRAS){try{await pedir([c],1);ok.push(c)}catch(e){console.warn('[Follow-Up] coluna recusada pelo Insights:',c)}}extrasOk=ok;R.colunas=ok.length+' de '+EXTRAS.length+' colunas extras'}
 const PAG={total:0,paginas:0};
@@ -57,12 +57,12 @@ function mapear(p){const c=p.cctMaritimo||p.cct||{},fat=(p.faturas||[])[0],conts
   const tam=[...new Set(conts.map(x=>String(nome(x.tamanho)||x.tamanho||x.tipoTamanho||'').replace(/\D+$/,'')).filter(Boolean))];
   const fatDocs=(p.documentosInstrucao||[]).filter(d=>/FATURA/i.test(nome(d.tipoDocumentoInstrucao)||String(d.tipoDocumentoInstrucao||''))).map(d=>d.numero).filter(Boolean);
   const r={codigo:p.codigo,idsigra:String(p.id),importador:nome(p.parceiro),ref:p.codigoCliente,exportador:fat?nome(fat.fornecedor)||fat.exportadorOperacional:c.embarcadorEstrangeiro,pais:nome(p.paisProcedencia),
-    bl:p.docCarga,ce:p.ceMercante&&p.ceMercante!=='0'?p.ceMercante:'',bldata:dia(c.dtEmissao||p.dtEmbarque),navio:p.nomeVeiculo,porto:p.localEmbarque,etd:dia(p.dtEmbarque||p.dtPrevisaoEmbarque),eta:dia(p.dtPrevisaoChegada),
+    bl:p.docCarga,ce:p.ceMercante&&p.ceMercante!=='0'?p.ceMercante:'',bldata:dia(c.dtEmissao||p.dtEmbarque),navio:p.nomeVeiculo,porto:p.localEmbarque,etd:dia(p.dtEmbarque),prevemb:dia(p.dtPrevisaoEmbarque),eta:dia(p.dtPrevisaoChegada),
     chegada:dia(p.dtChegadaBrasil),presenca:dia(p.dtPresencaCarga),armazem:nome(p.recinto),entrada:dia(p.dtEntradaRecinto),registro:dia(p.dtRegistro),duimp:p.cdDi,canal:p.canalRfb,desemb:dia(p.dtLiberacao),
     icms:dia(p.dtExoneracaoIcms||p.dtExoneracao),transp:nome(p.transportador)||nome(p.transportadorLocal),agend:dia(p.dtLiberacaoCarregamento),entrega:dia(p.dtEntregaTransportador),chegcli:dia(p.dtChegadaCliente),
     fatura:dia(p.dtFaturamento||p.dtEmissaoFaturamento),encerr:dia(p.dtFechamento),saida:dia(p.dtSaidaRecinto),solfech:dia(p.dtSolicitacaoFechamento),pend:p.ultimaPendencia,descricao:p.observacao,status:p.status,stduimp:p.impStatusDuimp,modal:modal(p),
     analista:nome(p.analistaDespachante),criacao:dia(p.dtCriacao),lcl:p.tipoCarga,cont:conts.map(x=>x.numero||x.nrContainer||x.codigo).filter(Boolean).join(' / '),tamcont:tam.map(t=>t+"'").join(' / '),
-    numdata:nums.length?dia(nums[0].dtCriacao):'',numrec:(()=>{const pg=nums.filter(n=>n.dtPagamento||n.dataPagamento||n.dtRecebimento);return pg.length?'R$ '+pg.reduce((a,n)=>a+Number(n.valorBrl||0),0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):''})(),numval:nums.length?'R$ '+nums.reduce((a,n)=>a+Number(n.valorBrl||0),0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'',
+    numdata:nums.length?dia(nums[0].dtCriacao):'',numrec:(()=>{const pg=(p.pagamentos||[]).filter(Boolean),neg=pg.reduce((t,x)=>t+Math.min(0,Number(x.valorBrl||0)),0),rec=Number(p.vlBalanco||0)-neg;return rec>0.009?'R$ '+rec.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):''})(),numval:nums.length?'R$ '+nums.reduce((a,n)=>a+Number(n.valorBrl||0),0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'',
     fatcom:fatDocs.join(', ')};
   Object.keys(r).forEach(k=>{if(r[k]==null||r[k]==='')delete r[k];else if(typeof r[k]!=='string')r[k]=String(r[k])});
   const x={};Object.keys(p).forEach(k=>{if(/^dt[A-Z]/.test(k)&&p[k])x[k]=String(p[k]).slice(0,19)});r.__x=x;r.__mod=String(p.dtModificacao||'');r.__sinc=Date.now();return r}
@@ -78,7 +78,7 @@ async function remover(chaves){const por={};chaves.forEach(k=>{const l=lote(k);(
 
 function mapearInsights(x){const g=k=>x[k]==null?'':String(x[k]),d=k=>{const v=g(k);return v?v.slice(0,10):''};const cod=g(PX+'codigo');
   const r={codigo:cod,idsigra:String(x.id),importador:g(PX+'id_parceiro.-public-sis_empresa.id.nome'),ref:g(PX+'codigo_cliente'),exportador:g('@exportadores'),pais:g('-public-id_pais_procedencia.-global-sx_pais.id.nome'),
-    bl:g('doc_carga'),bldata:d('dt_embarque'),navio:g('nome_veiculo'),porto:g('local_embarque'),etd:d('dt_embarque'),eta:d('dt_previsao_chegada'),chegada:d('dt_chegada_brasil'),presenca:d('dt_presenca_carga'),
+    bl:g('doc_carga'),bldata:d('dt_embarque'),navio:g('nome_veiculo'),porto:g('local_embarque'),etd:d('dt_embarque'),prevemb:d('dt_previsao_embarque'),eta:d('dt_previsao_chegada'),chegada:d('dt_chegada_brasil'),presenca:d('dt_presenca_carga'),
     armazem:g('-public-id_recinto.-global-sx_recinto.id.nome'),registro:d(PX+'dt_registro'),duimp:g('cd_di'),canal:g(PX+'canal_rfb'),desemb:d('dt_liberacao'),transp:g('-public-id_transportador.-public-op_transportador_nacional.id.nome'),
     entrega:d('dt_entrega_transportador'),chegcli:d('dt_chegada_cliente'),saida:d('dt_saida_recinto'),agend:d('dt_liberacao_carregamento'),solfech:d(PX+'dt_solicitacao_fechamento'),cont:g('@container_numeros').replace(/\s*,\s*/g,' / '),lcl:g('tipo_carga'),pend:g(PX+'ultima_pendencia'),descricao:g('observacao'),status:g('status'),
     encerr:d(PX+'dt_fechamento')||(g('@status')==='Encerrados'?(d('dt_entrega_transportador')||d('dt_liberacao')||d(PX+'dt_registro')):''),
