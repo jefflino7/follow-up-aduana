@@ -212,6 +212,8 @@ td.stick>a.cod,td>a.cod{display:inline-flex;align-items:center;gap:3px;color:var
 <script src="navios-data.js"></script>
 <script>
 const STG={ab:'Ag. Embarque',pr:'Em trânsito',ch:'Chegada / Presença',re:'Registrada / Ag. Desembaraço',de:'Desembaraçado / Ag. Carregamento',en:'Ag. Saída / Entrega',sf:'Ag. Solicitação de Fechamento',fa:'Ag. Fechamento',ok:'Encerrados'};
+const MAR=new Set(['seguro','dest','navio','bandeira','ce','lcl','cont','tamcont','siscarga']);
+const naoMar=r=>{const m=val(r,'modal');return !!m&&m!=='Marítimo'};
 const STM={ab:'Ag. Embarque',pr:'Em trânsito',ch:'Chegada / Presença',re:'Registrada',de:'Desembaraçado',en:'Ag. Saída / Entrega',sf:'Ag. Solic. Fechamento',fa:'Ag. Fechamento',ok:'Encerrados'};
 const GRP=[['Pré-chegada',['ab','pr']],['Desembaraço',['ch','re','de']],['Pós-desembaraço',['en','sf']],['Faturamento',['fa','ok']]];
 const ORI={p:'Pronto no Sigra',m:'Buscar no Sigra',c:'Calculado',n:'Campo novo',q:'A confirmar'};
@@ -417,7 +419,7 @@ function alerts(){const A=[],t=hoje(),temResp=S.rows.some(r=>val(r,'analista'));
   const P=(id,r,d,x)=>{const c=RULES.find(y=>y.id===id);A.push({id,r,d,t:c.t,u:c.u,...x})},on=id=>rc(id).on,D=id=>rc(id).days,dia=n=>n===1?'1 dia':n+' dias';
   S.rows.forEach(r=>{const st=stage(r);if(st==='ok')return;const v=k=>val(r,k),eta=v('eta'),che=v('chegada'),ref=che||eta,fim=['sf','fa','ok'].includes(st),desp=['de','en','sf','fa','ok'].includes(st);
     if(!fim&&isISO(ref)){const seg=v('seguro');if(on('seguro')&&v('modal')==='Marítimo'&&(seg===''||seg==='Aguardando liberação')&&dif(ref,t)<=D('seguro'))P('seguro',r,(seg?'Aguardando liberação.':'Não verificado.')+' A carga não pode carregar.',{fk:'seguro'});
-      if(on('dest')&&!v('dest')&&['dg','ab','pr','ch'].includes(st)&&dif(ref,t)<=D('dest')){const n=dif(ref,t);P('dest',r,n>=0?'Sem data de destinação a '+dia(n)+' da chegada.':'Sem data de destinação após a chegada.',{fk:'dest'})}}
+      if(on('dest')&&v('modal')==='Marítimo'&&!v('dest')&&['dg','ab','pr','ch'].includes(st)&&dif(ref,t)<=D('dest')){const n=dif(ref,t);P('dest',r,n>=0?'Sem data de destinação a '+dia(n)+' da chegada.':'Sem data de destinação após a chegada.',{fk:'dest'})}}
     if(on('chegada')&&st==='pr'&&isISO(eta)&&dif(t,eta)>=D('chegada'))P('chegada',r,'ETA passou há '+dia(dif(t,eta))+' e a chegada não foi lançada.',{fk:'chegada'});
     if(on('numsol')&&['dg','ab','pr'].includes(st)&&!v('numdata')&&isISO(eta)&&dif(eta,t)<=D('numsol'))P('numsol',r,'Numerário não solicitado. ETA em '+br(eta)+'.',{fk:'numdata'});
     if(on('numrec')&&!desp&&isISO(v('numdata'))&&!v('numrec')&&dif(t,v('numdata'))>=D('numrec'))P('numrec',r,'Solicitado há '+dia(dif(t,v('numdata')))+' e ainda não recebido.',{fk:'numrec'});
@@ -427,10 +429,10 @@ function alerts(){const A=[],t=hoje(),temResp=S.rows.some(r=>val(r,'analista'));
     const des=v('desemb');if((st==='de'||st==='en')&&isISO(des)){if(on('nfe')&&!v('nfe')&&dif(t,des)>=D('nfe'))P('nfe',r,'Desembaraçada há '+dia(dif(t,des))+' sem NF-e.',{fk:'nfe'});if(on('entrega')&&st==='de'&&dif(t,des)>=D('entrega'))P('entrega',r,'Desembaraçada há '+dia(dif(t,des))+' sem entrega agendada ou carregamento.',{fk:'agend'})}
     const va=v('vcarm');if(on('arm')&&!fim&&isISO(va)&&!v('pgarm')&&dif(va,t)<=D('arm')){const n=dif(va,t);P('arm',r,n>=0?'Armazenagem vence em '+dia(n)+' sem pagamento.':'Armazenagem vencida há '+dia(-n)+' sem pagamento.',{fk:'pgarm'})}
     const cri=v('criacao');if(on('dig')&&!fim&&!digitado(r)&&isISO(cri)&&dif(t,cri)>=D('dig')){const f=faltam(r);P('dig',r,'Aberto há '+dia(dif(t,cri))+' e ainda não digitado'+(f.length?'. Faltam: '+f.join(', '):'')+'.',{dg:1})}
-    if(on('etamud')&&['ab','pr','ch'].includes(st)&&isISO(r.__etaMud)&&dif(t,r.__etaMud)<=D('etamud'))P('etamud',r,'ETA mudou de '+br(r.__etaAnt)+' para '+br(v('eta'))+' em '+br(r.__etaMud)+'.',{fk:'eta'});
+    if(on('etamud')&&v('modal')==='Marítimo'&&['ab','pr','ch'].includes(st)&&isISO(r.__etaMud)&&dif(t,r.__etaMud)<=D('etamud'))P('etamud',r,'ETA mudou de '+br(r.__etaAnt)+' para '+br(v('eta'))+' em '+br(r.__etaMud)+'.',{fk:'eta'});
     if(on('semfech')&&st==='sf'){const e=v('saida')||v('entrega');if(isISO(e)&&dif(t,e)>=D('semfech'))P('semfech',r,'Entregue há '+dia(dif(t,e))+' e sem solicitação de fechamento.',{fk:'solfech'})}
     if(on('resp')&&temResp&&!fim&&!v('analista'))P('resp',r,'Processo sem responsável definido.',{});
-    conts(r).forEach(n=>{const c=ct(r,n),ab=!isISO(c.dv);
+    if(!naoMar(r))conts(r).forEach(n=>{const c=ct(r,n),ab=!isISO(c.dv);
       if(on('descarga')&&!fim&&isISO(che)&&!isISO(c.de)&&dif(t,che)>=D('descarga'))P('descarga',r,n+': sem data de descarga.',{n,ck:'descarga'});
       if(on('contdados')&&ab&&isISO(c.de)&&dif(t,c.de)>=D('contdados')){if(!Number.isFinite(num(c.fr)))P('contdados',r,n+': sem free time.',{n,ck:'free'});else if(!Number.isFinite(num(c.tar)))P('contdados',r,n+': sem tarifa por dia.',{n,ck:'tarifa'})}
       if(on('venc')&&ab&&c.venc){const f=dif(c.venc,t);if(f>=0&&f<=D('venc'))P('venc',r,n+': free time vence '+(f===0?'hoje':'em '+dia(f))+'.',{n,ck:'devol'})}
@@ -577,8 +579,7 @@ function cell(r,fd,i){const v=val(r,fd.k),id=`e${i}_${fd.k}`;
   if(fd.pseudo)return `<td><span class="chip et-${stage(r)}">${LAB[stage(r)]}</span></td>`;
   if(fd.ro)return `<td style="white-space:nowrap">${esc(v)||'<span class="empty">—</span>'}</td>`;
   if(fd.k==='obs')return obsCel(r);
-  if(fd.k==='navio'&&val(r,'modal')&&val(r,'modal')!=='Marítimo')return '<td></td>';
-  if(fd.k==='seguro'&&val(r,'modal')&&val(r,'modal')!=='Marítimo')return '<td><div class="c nao-usa" title="Seguro só é usado no marítimo">Não se aplica</div></td>';
+  if(MAR.has(fd.k)&&naoMar(r))return '<td><div class="c nao-usa" title="Campo só do marítimo">Não se aplica</div></td>';
   if(fd.o==='c')return `<td><div class="c mono">${esc(v)||'<span class="empty">—</span>'}</div></td>`;
   if(lockedVal(r,fd.k)){const s=fd.t==='d'?br(v):v;return `<td><div class="c${fd.k==='seguro'?' '+segCls(v)+' sgt':''}" title="${esc(s)}">${esc(s)}</div></td>`}
   const data=`id="${id}" data-e="${esc(r.codigo)}" data-f="${fd.k}" aria-label="${esc(fd.l)} de ${esc(r.codigo)}"`;
@@ -590,7 +591,7 @@ function cell(r,fd,i){const v=val(r,fd.k),id=`e${i}_${fd.k}`;
 const colDef=k=>k==='__fim'?{k,l:'Situação final',o:'c',fim:1}:k==='__dig'?{k,l:'Digitação',o:'c',dig:1}:k==='__etapa'?{k,l:'Etapa',o:'c',pseudo:1}:k==='analista'?{k,l:'Responsável',o:'p',ro:1}:F.find(x=>x.k===k);
 function sortVal(r,k){if(k==='__etapa')return['dg','ab','pr','ch','re','de','en','ok'].indexOf(stage(r));if(k==='obs'){const n=notas(r);return n.length?(n[n.length-1].d||'0000')+n[n.length-1].t:''}if(k==='__dig')return digitado(r)?1:0;if(k==='__fim')return fimMot(r);return val(r,k)}
 function tabelaDados(st){let vid=st||'todos',keys=st?COLS[st]:['codigo','importador','__etapa','__dig','analista',...F.map(x=>x.k).filter(k=>!['codigo','importador','modal','status','chegada','presenca'].includes(k)).flatMap(k=>k==='eta'?['eta','chegada','presenca']:[k]),'modal','status'];
-  if(S.mf&&S.mf!=='Marítimo')keys=keys.filter(k=>k!=='seguro');
+  if(S.mf&&S.mf!=='Marítimo'&&S.mf!=='Não informado')keys=keys.filter(k=>!MAR.has(k));
   let list=filtered(st);const nk=st&&NEXT[st],so=S.ts&&S.ts.v===vid&&(keys.includes(S.ts.k)||S.ts.k===nk)?S.ts:null;
   if(so)list=[...list].sort((a,b)=>{const x=sortVal(a,so.k),y=sortVal(b,so.k),ex=x===''||x==null,ey=y===''||y==null;if(ex||ey)return ex&&ey?0:ex?1:-1;return so.d*(typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),'pt-BR',{numeric:true}))});
   const TL={porto:'Local de Embarque',eta:'ETA'},show=keys.filter(k=>k!=='codigo').map(k=>{const c=colDef(k);return !st&&TL[k]?{...c,l:TL[k]}:c});if(nk){const d=F.find(x=>x.k===nk);show.splice(show.findIndex(c=>c.k==='modal'),0,{...d,l:'Informar '+d.l,nx:1})}return{list,show,so}}
@@ -764,7 +765,7 @@ function filaItens(p){if(!p)return[];const fs=funcoesDe(p);if(!fs.length)return[
   S.rows.forEach(r=>{const st=stage(r);if(st==='ok')return;const f=fs.find(f=>f.etapas.includes(st)&&fOk(f,r,p));if(f){out.push({r,f});vis.add(r.codigo)}});
   fs.forEach(f=>(f.alertas||[]).forEach(id=>al.filter(a=>a.id===id&&fOk(f,a.r,p)).forEach(a=>{const o=out.find(x=>x.r===a.r);if(o){(o.al=o.al||[]).push(a)}else{out.push({r:a.r,f,al:[a]});vis.add(a.r.codigo)}})));return out}
 function donos(st){const c=funCfg();return c.funcoes.filter(f=>!f.todos&&f.etapas.includes(st))}
-function faltaNa(r,st){const c=funCfg(),ks=new Set();donos(st).forEach(f=>f.campos.forEach(k=>ks.add(k)));const ac=ACAO[st];if(ac)ks.add(ac[0]);return[...ks].filter(k=>{if((k==='navio'||k==='seguro')&&val(r,'modal')&&val(r,'modal')!=='Marítimo')return false;return val(r,k)===''}).map(k=>(F.find(x=>x.k===k)||{l:k}).l)}
+function faltaNa(r,st){const c=funCfg(),ks=new Set();donos(st).forEach(f=>f.campos.forEach(k=>ks.add(k)));const ac=ACAO[st];if(ac)ks.add(ac[0]);return[...ks].filter(k=>{if(MAR.has(k)&&naoMar(r))return false;return val(r,k)===''}).map(k=>(F.find(x=>x.k===k)||{l:k}).l)}
 function minhaFila(){const c=funCfg(),eu=euEquipe(),adm=!S.users.length||(userDe(S.me)||{}).perfil==='admin'||(eu&&funcoesDe(eu).some(f=>f.todos));
   let p=eu;if(adm&&S.filaDe!=null){p=S.filaDe==='__todos'?{nome:'Toda a equipe',fn:['ges']}:c.equipe.find(x=>x.nome===S.filaDe)||eu}
   const sel=adm?`<label class="vis" for="filade">Ver a fila de</label><select id="filade" data-fila="1"><option value="">${eu?'Minha fila ('+esc(eu.nome)+')':'Escolha uma pessoa'}</option><option value="__todos"${S.filaDe==='__todos'?' selected':''}>Toda a equipe</option>${c.equipe.map(x=>`<option${S.filaDe===x.nome?' selected':''}>${esc(x.nome)}</option>`).join('')}</select>`:'';
