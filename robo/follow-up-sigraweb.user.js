@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Follow-Up Aduana ⇄ Sigraweb
 // @namespace    jefflino7.follow-up
-// @version      1.5.1
+// @version      1.5.2
 // @description  Lê os processos de importação do Sigraweb e mantém o Follow-Up Operacional atualizado em tempo real.
 // @match        https://app.sigraweb.com/*
 // @require      https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js
@@ -62,7 +62,7 @@ function mapear(p){const c=p.cctMaritimo||p.cct||{},fat=(p.faturas||[])[0],conts
     icms:dia(p.dtExoneracaoIcms||p.dtExoneracao),transp:nome(p.transportador)||nome(p.transportadorLocal),agend:dia(p.dtLiberacaoCarregamento),entrega:dia(p.dtEntregaTransportador),chegcli:dia(p.dtChegadaCliente),
     fatura:dia(p.dtFaturamento||p.dtEmissaoFaturamento),encerr:dia(p.dtFechamento),saida:dia(p.dtSaidaRecinto),solfech:dia(p.dtSolicitacaoFechamento),pend:p.ultimaPendencia,descricao:p.observacao,status:p.status,stduimp:p.impStatusDuimp,modal:modal(p),
     analista:nome(p.analistaDespachante),criacao:dia(p.dtCriacao),lcl:p.tipoCarga,cont:conts.map(x=>x.numero||x.nrContainer||x.codigo).filter(Boolean).join(' / '),tamcont:tam.map(t=>t+"'").join(' / '),
-    numdata:nums.length?dia(nums[0].dtCriacao):'',numval:nums.length?'R$ '+nums.reduce((a,n)=>a+Number(n.valorBrl||0),0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'',
+    numdata:nums.length?dia(nums[0].dtCriacao):'',numrec:(()=>{const pg=nums.filter(n=>n.dtPagamento||n.dataPagamento||n.dtRecebimento);return pg.length?'R$ '+pg.reduce((a,n)=>a+Number(n.valorBrl||0),0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):''})(),numval:nums.length?'R$ '+nums.reduce((a,n)=>a+Number(n.valorBrl||0),0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'',
     fatcom:fatDocs.join(', ')};
   Object.keys(r).forEach(k=>{if(r[k]==null||r[k]==='')delete r[k];else if(typeof r[k]!=='string')r[k]=String(r[k])});
   const x={};Object.keys(p).forEach(k=>{if(/^dt[A-Z]/.test(k)&&p[k])x[k]=String(p[k]).slice(0,19)});r.__x=x;r.__mod=String(p.dtModificacao||'');r.__sinc=Date.now();return r}
