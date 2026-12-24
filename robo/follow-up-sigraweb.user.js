@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Follow-Up Aduana ⇄ Sigraweb
 // @namespace    jefflino7.follow-up
-// @version      1.5.0
+// @version      1.5.1
 // @description  Lê os processos de importação do Sigraweb e mantém o Follow-Up Operacional atualizado em tempo real.
 // @match        https://app.sigraweb.com/*
 // @require      https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js
@@ -59,7 +59,7 @@ function mapear(p){const c=p.cctMaritimo||p.cct||{},fat=(p.faturas||[])[0],conts
   const r={codigo:p.codigo,idsigra:String(p.id),importador:nome(p.parceiro),ref:p.codigoCliente,exportador:fat?nome(fat.fornecedor)||fat.exportadorOperacional:c.embarcadorEstrangeiro,pais:nome(p.paisProcedencia),
     bl:p.docCarga,ce:p.ceMercante&&p.ceMercante!=='0'?p.ceMercante:'',bldata:dia(c.dtEmissao||p.dtEmbarque),navio:p.nomeVeiculo,porto:p.localEmbarque,etd:dia(p.dtEmbarque||p.dtPrevisaoEmbarque),eta:dia(p.dtPrevisaoChegada),
     chegada:dia(p.dtChegadaBrasil),presenca:dia(p.dtPresencaCarga),armazem:nome(p.recinto),entrada:dia(p.dtEntradaRecinto),registro:dia(p.dtRegistro),duimp:p.cdDi,canal:p.canalRfb,desemb:dia(p.dtLiberacao),
-    icms:dia(p.dtExoneracaoIcms||p.dtExoneracao),transp:nome(p.transportador)||nome(p.transportadorLocal),agend:dia(p.dtLiberacaoCarregamento),entrega:dia(p.dtEntregaTransportador||p.dtChegadaCliente),
+    icms:dia(p.dtExoneracaoIcms||p.dtExoneracao),transp:nome(p.transportador)||nome(p.transportadorLocal),agend:dia(p.dtLiberacaoCarregamento),entrega:dia(p.dtEntregaTransportador),chegcli:dia(p.dtChegadaCliente),
     fatura:dia(p.dtFaturamento||p.dtEmissaoFaturamento),encerr:dia(p.dtFechamento),saida:dia(p.dtSaidaRecinto),solfech:dia(p.dtSolicitacaoFechamento),pend:p.ultimaPendencia,descricao:p.observacao,status:p.status,stduimp:p.impStatusDuimp,modal:modal(p),
     analista:nome(p.analistaDespachante),criacao:dia(p.dtCriacao),lcl:p.tipoCarga,cont:conts.map(x=>x.numero||x.nrContainer||x.codigo).filter(Boolean).join(' / '),tamcont:tam.map(t=>t+"'").join(' / '),
     numdata:nums.length?dia(nums[0].dtCriacao):'',numval:nums.length?'R$ '+nums.reduce((a,n)=>a+Number(n.valorBrl||0),0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'',
@@ -80,7 +80,7 @@ function mapearInsights(x){const g=k=>x[k]==null?'':String(x[k]),d=k=>{const v=g
   const r={codigo:cod,idsigra:String(x.id),importador:g(PX+'id_parceiro.-public-sis_empresa.id.nome'),ref:g(PX+'codigo_cliente'),exportador:g('@exportadores'),pais:g('-public-id_pais_procedencia.-global-sx_pais.id.nome'),
     bl:g('doc_carga'),bldata:d('dt_embarque'),navio:g('nome_veiculo'),porto:g('local_embarque'),etd:d('dt_embarque'),eta:d('dt_previsao_chegada'),chegada:d('dt_chegada_brasil'),presenca:d('dt_presenca_carga'),
     armazem:g('-public-id_recinto.-global-sx_recinto.id.nome'),registro:d(PX+'dt_registro'),duimp:g('cd_di'),canal:g(PX+'canal_rfb'),desemb:d('dt_liberacao'),transp:g('-public-id_transportador.-public-op_transportador_nacional.id.nome'),
-    entrega:d('dt_entrega_transportador')||d('dt_chegada_cliente'),saida:d('dt_saida_recinto'),agend:d('dt_liberacao_carregamento'),solfech:d(PX+'dt_solicitacao_fechamento'),cont:g('@container_numeros').replace(/\s*,\s*/g,' / '),lcl:g('tipo_carga'),pend:g(PX+'ultima_pendencia'),descricao:g('observacao'),status:g('status'),
+    entrega:d('dt_entrega_transportador'),chegcli:d('dt_chegada_cliente'),saida:d('dt_saida_recinto'),agend:d('dt_liberacao_carregamento'),solfech:d(PX+'dt_solicitacao_fechamento'),cont:g('@container_numeros').replace(/\s*,\s*/g,' / '),lcl:g('tipo_carga'),pend:g(PX+'ultima_pendencia'),descricao:g('observacao'),status:g('status'),
     encerr:d(PX+'dt_fechamento')||(g('@status')==='Encerrados'?(d('dt_entrega_transportador')||d('dt_liberacao')||d(PX+'dt_registro')):''),
     modal:modal({modal:g('-public-id_modal.-global-sx_modal.id.nome'),codigo:cod}),analista:g(PX+'id_analista_despachante.-public-sis_usuario.id.nome')};
   Object.keys(r).forEach(k=>{if(r[k]==='')delete r[k]});r.__sinc=Date.now();r.__fonte='insights';return r}

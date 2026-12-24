@@ -260,6 +260,7 @@ f('vcarm','Vencto armazenagem','m','de','d',['VENCIMENTO ARMAZENAGEM']),
 f('nfe','NF-e','n','de','d',['NFE','NOTA FISCAL','DATA NF E']),
 f('agend','Entrega agendada / Carregamento','p','en','d',['ENTREGA AGENDADA','DATA AGENDAMENTO','AGENDAMENTO','CARREGAMENTO','DATA CARREGAMENTO']),
 f('entrega','Data Entrega','p','en','d',['ENTREGA','DATA DE ENTREGA']),
+f('chegcli','Chegada no importador','p','en','d',['CHEGADA IMPORTADOR','CHEGADA NO IMPORTADOR','CHEGADA CLIENTE']),
 f('saida','Saída do recinto','p','en','d',['SAIDA RECINTO','DATA SAIDA RECINTO','SAIDA DO RECINTO']),
 f('solfech','Solicitação de fechamento','p','ok','d',['SOLICITACAO DE FECHAMENTO','SOLICITACAO FECHAMENTO']),
 f('fatura','Data Faturamento','p','ok','d',['DATA FATURAMENTO','FATURAMENTO','DATA DE FATURAMENTO','FATURADO EM']),
@@ -293,9 +294,9 @@ pr:[...BASEC,'descricao','etd','eta','pais','seguro','transp','obs','pend','moda
 ch:[...BASEC,'chegada','presenca','pais','armazem','seguro','transp','obs','pend','modal','status'],
 re:[...BASEC,...DATASC,'stduimp','pais','armazem','seguro','transp','obs','pend','modal','status'],
 de:[...BASEC,...DATASC,'stduimp','desemb','pais','armazem','seguro','transp','agend','obs','pend','modal','status'],
-en:[...BASEC,...DATASC,'stduimp','desemb','pais','armazem','seguro','transp','agend','saida','entrega','obs','pend','modal','status'],
-sf:['codigo','importador','ref','exportador','duimp','desemb','agend','saida','entrega','transp','nfe','fatura','analista','obs','pend','modal','status'],
-fa:['codigo','importador','ref','exportador','duimp','desemb','entrega','solfech','fatura','analista','obs','modal','status'],
+en:[...BASEC,...DATASC,'stduimp','desemb','pais','armazem','seguro','transp','agend','saida','entrega','chegcli','obs','pend','modal','status'],
+sf:['codigo','importador','ref','exportador','duimp','desemb','agend','saida','entrega','chegcli','transp','nfe','fatura','analista','obs','pend','modal','status'],
+fa:['codigo','importador','ref','exportador','duimp','desemb','entrega','chegcli','solfech','fatura','analista','obs','modal','status'],
 ok:['codigo','importador','ref','exportador','bl','eta','chegada','registro','duimp','desemb','entrega','solfech','fatura','encerr','analista','obs','modal','status']};
 const REGRA={ab:'Ainda sem embarque no Sigraweb. Sai quando o Embarque é informado.',pr:'Embarcado. Sai quando a Chegada no Brasil é lançada.',ch:'Chegou ou tem presença de carga. Sai quando a DUIMP é registrada.',re:'Registrada. Sai com a Liberação (desembaraço).',de:'Desembaraçado. Sai com a Liberação para carregamento.',en:'Liberado para carregamento. Sai com a Saída do recinto ou a Entrega.',sf:'Entregue e ainda sem Solicitação de fechamento. No Sigraweb não aparece em nenhuma situação.',fa:'Fechamento solicitado ao faturamento. Sai com o Fechamento financeiro.',ok:'Fechamento financeiro feito no Sigraweb (situação Encerrados).'};
 const fimMot=r=>isISO(val(r,'encerr'))?'Fechado':norm(val(r,'status'))==='ENCERRADOS'?'Encerrado no Sigra':isISO(val(r,'solfech'))?'Fechamento solicitado':isISO(val(r,'entrega'))?'Entregue':'';
@@ -742,7 +743,7 @@ const FUN0=[
 {id:'nav',nome:'Navios, CE Mercante, ETA e redestinação',etapas:['pr'],alertas:['chegada','etamud','dest'],campos:['navio','ce','eta','dest','chegada'],cart:false,modal:'Marítimo'},
 {id:'che',nome:'Chegada e presença',etapas:[],campos:['chegada','presenca','armazem'],cart:false},
 {id:'reg',nome:'Registro DUIMP',etapas:['ch','re'],campos:['registro','duimp','canal','icms'],cart:false},
-{id:'des',nome:'Transporte pós-desembaraço',etapas:['de','en'],campos:['transp','agend','nfe','saida','entrega'],cart:false},
+{id:'des',nome:'Transporte pós-desembaraço',etapas:['de','en'],campos:['transp','agend','nfe','saida','entrega','chegcli'],cart:false},
 {id:'fec',nome:'Fechamento operacional',etapas:['sf'],campos:['solfech'],cart:false},
 {id:'fat',nome:'Faturamento',etapas:['fa'],campos:['fatura','encerr'],cart:false},
 {id:'ges',nome:'Gestão',etapas:['ab','pr','ch','re','de','en','sf','fa'],campos:[],cart:false,todos:true}];
