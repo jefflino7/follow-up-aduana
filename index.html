@@ -236,7 +236,7 @@ f('porto','Porto/Aeroporto de Embarque','p','pr','t',['PORTO DE EMBARQUE','AEROP
 f('etd','ETD','p','pr','d',['DATA ETD','PREVISAO DE EMBARQUE']),
 f('eta','Previsão de Chegada','p','pr','d',['ETA','DATA ETA','PREVISAO DE CHEGADA']),
 f('transit','Transit time','c','pr'),
-f('dest','Data destinação','n','pr','d',['DATA DESTINACAO','DESTINACAO']),
+f('dest','Data redestinação','n','pr','d',['DATA DESTINACAO','DESTINACAO']),
 f('armazem','Armazém/Recinto','p','pr','t',['ARMAZEM RECINTO','ARMAZEM','ARMAZEM/RECINTO','RECINTO','RECINTO ALFANDEGADO']),
 f('lcl','LCL/FCL','p','pr','l',['LCL FCL','TIPO DE CARGA','TIPO DE CARGA FCL LCL']),
 f('cont','Container','p','pr','t',['CONTAINERS','CONTEINER','NR CONTAINER']),
@@ -392,7 +392,7 @@ function ct(r,n){const m=(S.manual[r.codigo]||{}).__ct||{},c=m[n]||{},g=k=>c[k]!
 function custoFaixa(d){let tot=0,ini=0;for(const f of S.tarifas.faixas){const lim=f.ate===''||f.ate==null?Infinity:+f.ate,v=num(f.v);const n=Math.max(0,Math.min(d,lim)-ini);if(Number.isFinite(v))tot+=n*v;ini=lim;if(d<=lim)break}return tot}
 const RULES=[
 {id:'seguro',t:'Seguro',l:'Seguro pendente na chegada',q:'Dias antes da chegada',days:0,u:2,o:'definida'},
-{id:'dest',t:'Destinação',l:'Destinação sem data antes da chegada',q:'Dias antes da chegada',days:5,u:2,o:'definida'},
+{id:'dest',t:'Redestinação',l:'Redestinação sem data antes da chegada',q:'Dias antes da chegada',days:5,u:2,o:'definida'},
 {id:'chegada',t:'Chegada',l:'ETA passou e a chegada não foi lançada',q:'Dias após o ETA',days:1,u:1},
 {id:'numsol',t:'Numerário',l:'Numerário não solicitado antes da chegada',q:'Dias antes do ETA',days:10,u:1},
 {id:'numrec',t:'Numerário',l:'Numerário solicitado e não recebido',q:'Dias após a solicitação',days:3,u:1},
@@ -734,21 +734,22 @@ const COLAB0=['Adriana Bornato','Andre Maeda','Bruno Santana','Henrique','Denise
 const FUN0=[
 {id:'abe',nome:'Abertura e pré-embarque',etapas:['ab'],campos:['importador','exportador','ref','modal','porto','etd','eta','numdata','numrec'],cart:false},
 {id:'seg',nome:'Seguro',etapas:[],alertas:['seguro'],campos:['seguro'],cart:false},
-{id:'nav',nome:'Navios, CE Mercante e ETA',etapas:['pr'],alertas:['chegada','etamud'],campos:['navio','ce','eta','chegada'],cart:false,modal:'Marítimo'},
-{id:'che',nome:'Chegada e presença',etapas:[],campos:['chegada','presenca','armazem','dest'],cart:false},
+{id:'nav',nome:'Navios, CE Mercante, ETA e redestinação',etapas:['pr'],alertas:['chegada','etamud','dest'],campos:['navio','ce','eta','dest','chegada'],cart:false,modal:'Marítimo'},
+{id:'che',nome:'Chegada e presença',etapas:[],campos:['chegada','presenca','armazem'],cart:false},
 {id:'reg',nome:'Registro DUIMP',etapas:['ch','re'],campos:['registro','duimp','canal','icms'],cart:false},
 {id:'des',nome:'Transporte pós-desembaraço',etapas:['de','en'],campos:['transp','agend','nfe','saida','entrega'],cart:false},
 {id:'fec',nome:'Fechamento operacional',etapas:['sf'],campos:['solfech'],cart:false},
 {id:'fat',nome:'Faturamento',etapas:['fa'],campos:['fatura','encerr'],cart:false},
 {id:'ges',nome:'Gestão',etapas:['ab','pr','ch','re','de','en','sf','fa'],campos:[],cart:false,todos:true}];
 const PESSOAS0={'Gutyer Borges':['seg'],'Andre Maeda':['nav'],'Henrique':['nav'],'Bruno Santana':['des'],'João Vitor':['des'],'Jefferson Lino':['ges']};
-function funCfg(){if(!S.fun||!Array.isArray(S.fun.funcoes))S.fun={v:2,funcoes:JSON.parse(JSON.stringify(FUN0)),prazos:{},equipe:COLAB0.map(n=>({nome:n,fn:PESSOAS0[n]?[...PESSOAS0[n]]:[]}))};
+function funCfg(){if(!S.fun||!Array.isArray(S.fun.funcoes))S.fun={v:3,funcoes:JSON.parse(JSON.stringify(FUN0)),prazos:{},equipe:COLAB0.map(n=>({nome:n,fn:PESSOAS0[n]?[...PESSOAS0[n]]:[]}))};
   const c=S.fun;if((c.v||1)<2){c.v=2;['seg','nav'].forEach(id=>{if(!c.funcoes.some(f=>f.id===id)){const f=FUN0.find(x=>x.id===id);c.funcoes.splice(1,0,JSON.parse(JSON.stringify(f)))}});
     const d=c.funcoes.find(f=>f.id==='des');if(d&&d.nome==='Desembaraço e entrega'){const n=FUN0.find(x=>x.id==='des');d.nome=n.nome;d.campos=[...n.campos]}
     const nv=c.funcoes.find(f=>f.id==='nav');if(nv&&nv.modal===undefined)nv.modal='Marítimo';const ch=c.funcoes.find(f=>f.id==='che');if(ch&&ch.etapas.join()==='pr'){ch.etapas=[];ch.campos=ch.campos.filter(k=>k!=='navio'&&k!=='eta')}
     const ab=c.funcoes.find(f=>f.id==='abe');if(ab)ab.campos=ab.campos.filter(k=>k!=='seguro');
     if(!c.equipe.some(p=>p.nome==='Henrique'))c.equipe.push({nome:'Henrique',fn:[]});
     Object.keys(PESSOAS0).forEach(n=>{const p=c.equipe.find(x=>x.nome===n);if(p&&!(p.fn||[]).length)p.fn=[...PESSOAS0[n]]});c.equipe.sort((x,y)=>x.nome.localeCompare(y.nome,'pt-BR'))}
+  if((c.v||1)<3){c.v=3;const nv=c.funcoes.find(f=>f.id==='nav');if(nv){if(/^Navios, CE Mercante e ETA$/.test(nv.nome))nv.nome='Navios, CE Mercante, ETA e redestinação';nv.alertas=[...new Set([...(nv.alertas||[]),'dest'])];if(!nv.campos.includes('dest'))nv.campos.splice(3,0,'dest')}const ch=c.funcoes.find(f=>f.id==='che');if(ch)ch.campos=ch.campos.filter(k=>k!=='dest')}
   return c}
 const nomeN=s=>norm(s).split(' ').filter(Boolean);
 function mesmaPessoa(a,b){const x=nomeN(a),y=nomeN(b);if(!x.length||!y.length)return false;return x[0]===y[0]&&(x.length===1||y.length===1||x[x.length-1]===y[y.length-1])}
