@@ -128,13 +128,16 @@ compartilhar=function(){const r=N.robo||{},ul=r.ultima||{},li=r.lider||{},ativo=
   <li>Abra o Sigraweb. No canto inferior aparece o botão <strong>⇄ Follow-Up</strong>. Clique e entre com o mesmo e-mail e senha daqui.</li>
   <li>Pronto. Deixe o Sigraweb aberto durante o expediente.</li></ol></section>
   <section class="box"><div class="head"><h2>Quem está online</h2></div>${N.online.length?`<p style="margin:0;display:flex;gap:8px;flex-wrap:wrap">${N.online.map(o=>`<span class="chip grn" title="${esc(o.nome)}">${esc(o.ini)} · ${esc(o.nome)}</span>`).join('')}</p>`:'<p class="note">Ninguém além de você.</p>'}</section>`};
+TIT.conf=['Conferência','Dados errados ou incompletos no Sigraweb. Corrija lá; o robô atualiza aqui sozinho.'];
+legend=function(){return `<div class="legend"><span><i class="dot d-p"></i>Vem do Sigraweb (corrija lá)</span><span><i class="dot d-n"></i>A equipe preenche aqui</span><span><i class="dot d-c"></i>Calculado</span><span>Texto cortado: passe o mouse para ver completo.</span></div>`};
+[...F,...FC].forEach(f=>{if(f.o==='m'||f.o==='q')f.o=['exportador','bldata'].includes(f.k)?'p':'n'});
 TIT.comp=['Robô Sigraweb','De onde vêm os dados e quem está atualizando agora.'];
 const hOrig=header;header=function(A){let h=hOrig(A);
   h=h.replace('<button data-a="v" data-x="usr">Cadastrar usuário</button>','').replace('<button class="so-desk" data-a="imp">Importar planilha</button>','').replace('<button data-a="clear">Limpar dados</button>','');
   h=h.replace(/<span class="chip red" style="align-self:center">Só visualização<\/span><button class="pri" data-a="lgin">Entrar<\/button>/,N.user?'<span class="chip" style="align-self:center">Só leitura</span><button data-a="lgout">Sair</button>':'');
   const on=N.online.filter(o=>o.id!==S.me&&o.ini);if(on.length)h=h.replace('<div class="acts">',`<div class="acts"><span class="usel" title="${esc(on.map(o=>o.nome).join(', '))} online">${on.slice(0,6).map(o=>`<b class="chip grn" style="font-weight:600">${esc(o.ini)}</b>`).join('')}${on.length>6?`<span class="note">+${on.length-6}</span>`:''}</span>`);
   return h};
-const mOrig=menu;menu=function(A){let h=mOrig(A);h=h.replace(/<button data-a="v" data-x="imp"[^]*?<\/button>/,'').replace(/<span>Compartilhar[^<]*<\/span>/,'<span>Robô Sigraweb</span>');
+const mOrig=menu;menu=function(A){if(S.v==='imp'||S.v==='mapa')S.v='geral';let h=mOrig(A);h=h.replace(/<button data-a="v" data-x="imp"[^]*?<\/button>/,'').replace(/<button data-a="v" data-x="mapa"[^]*?<\/button>/,'').replace(/<span>Compartilhar[^<]*<\/span>/,'<span>Robô Sigraweb</span>');
   const r=N.robo&&N.robo.ultima,em=r&&tms(r.em),ha=em?Math.round((Date.now()-em)/60e3):null;
   h=h.replace(/<div class="foot">[^]*<\/div><\/aside>$/,`<div class="foot"><strong>Sigraweb · tempo real</strong><span>${S.rows.length.toLocaleString('pt-BR')} processos</span><span class="sy">${ha===null?'Robô ainda não leu o Sigraweb':'Robô leu o Sigraweb '+(ha<1?'agora':'há '+(ha<60?ha+' min':Math.round(ha/60)+' h'))}</span></div></aside>`);return h};
 redraw();
