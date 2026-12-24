@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Follow-Up Aduana ⇄ Sigraweb
 // @namespace    jefflino7.follow-up
-// @version      1.3.0
+// @version      1.4.0
 // @description  Lê os processos de importação do Sigraweb e mantém o Follow-Up Operacional atualizado em tempo real.
 // @match        https://app.sigraweb.com/*
 // @require      https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js
@@ -65,7 +65,11 @@ function mapear(p){const c=p.cctMaritimo||p.cct||{},fat=(p.faturas||[])[0],conts
   const x={};Object.keys(p).forEach(k=>{if(/^dt[A-Z]/.test(k)&&p[k])x[k]=String(p[k]).slice(0,19)});r.__x=x;r.__mod=String(p.dtModificacao||'');r.__sinc=Date.now();return r}
 
 /* ---------- gravação no Follow-Up ---------- */
-async function gravar(linhas){const por={};linhas.forEach(r=>{const k=chave(r.codigo),l=lote(k);(por[l]=por[l]||[]).push(new FP('p',k),r)});
+const ETAS=new Map(),hojeI=()=>{const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
+function guardaEta(r){if(r&&r.codigo)ETAS.set(chave(r.codigo),{eta:r.eta||'',a:r.__etaAnt||'',m:r.__etaMud||''})}
+async function carregarEtas(){const sn=await db.collection('fu_lotes').get();sn.forEach(d=>{const pp=(d.data()||{}).p||{};Object.keys(pp).forEach(k=>guardaEta(pp[k]))})}
+function marcarEta(r){const o=ETAS.get(chave(r.codigo));if(o){if(o.eta&&r.eta&&o.eta!==r.eta){r.__etaAnt=o.eta;r.__etaMud=hojeI()}else{if(o.a&&!r.__etaAnt)r.__etaAnt=o.a;if(o.m&&!r.__etaMud)r.__etaMud=o.m}}guardaEta(r)}
+async function gravar(linhas){linhas.forEach(marcarEta);const por={};linhas.forEach(r=>{const k=chave(r.codigo),l=lote(k);(por[l]=por[l]||[]).push(new FP('p',k),r)});
   const ls=Object.keys(por);for(let i=0;i<ls.length;i+=8){const b=db.batch();ls.slice(i,i+8).forEach(l=>{const ref=db.collection('fu_lotes').doc(l);b.set(ref,{t:FV.serverTimestamp()},{merge:true});b.update(ref,...por[l])});await b.commit()}}
 async function remover(chaves){const por={};chaves.forEach(k=>{const l=lote(k);(por[l]=por[l]||[]).push(new FP('p',k),FV.delete())});const b=db.batch();Object.keys(por).forEach(l=>b.update(db.collection('fu_lotes').doc(l),...por[l]));if(Object.keys(por).length)await b.commit()}
 
@@ -81,7 +85,7 @@ function mapearInsights(x){const g=k=>x[k]==null?'':String(x[k]),d=k=>{const v=g
 /* ---------- leitura do Sigraweb ---------- */
 async function ciclo(completo,limite){if(R.rodando)return;R.rodando=true;R.erro='';const t0=Date.now();let lidos=0,alt=0;
   const guardados=new Map();
-  try{if(!limite){const sn=await db.collection('fu_lotes').get();sn.forEach(d=>{const pp=(d.data()||{}).p||{};Object.keys(pp).forEach(k=>{const r=pp[k]||{};if(r.idsigra)guardados.set(String(r.idsigra),String(r.__h||''))})})}
+  try{if(!limite){const sn=await db.collection('fu_lotes').get();sn.forEach(d=>{const pp=(d.data()||{}).p||{};Object.keys(pp).forEach(k=>{const r=pp[k]||{};guardaEta(r);if(r.idsigra)guardados.set(String(r.idsigra),String(r.__h||''))})})}
     const vistos=new Map();let pg=1;
     for(;pg<=60;pg++){status('Lendo o Sigra Insights · página '+pg+(PAG.paginas?' de '+PAG.paginas:'')+' · '+vistos.size+' processos');const it=await lista(pg);if(!it.length)break;
       for(const x of it){if(x&&x.id&&!vistos.has(x.id))vistos.set(x.id,x)}
@@ -114,7 +118,7 @@ setInterval(disputar,60e3);
 const xo=XMLHttpRequest.prototype.open,xs=XMLHttpRequest.prototype.send;
 XMLHttpRequest.prototype.open=function(m,u){this.__fu=[String(m).toUpperCase(),String(u)];return xo.apply(this,arguments)};
 XMLHttpRequest.prototype.send=function(){const i=this.__fu;if(i&&(i[0]==='PUT'||i[0]==='POST')){const m=i[1].match(/\/empresa\/\d+\/importacao\/(\d+)(?:[/?]|$)/);if(m)this.addEventListener('load',()=>{if(this.status>=200&&this.status<300)agendar(m[1])})}return xs.apply(this,arguments)};
-let filaT=null;function agendar(id){R.fila.add(id);clearTimeout(filaT);filaT=setTimeout(async()=>{if(!R.user||!['admin','equipe'].includes(R.perfil))return;const ids=[...R.fila];R.fila.clear();const ls=[];for(const id of ids){try{const p=await detalhe(id);if(p&&p.codigo)ls.push(mapear(p))}catch(e){}}if(ls.length){try{await gravar(ls);status('Enviado agora: '+ls.map(l=>l.codigo).join(', '))}catch(e){status('Não consegui enviar: '+e.message)}}pintar()},2500)}
+let filaT=null;function agendar(id){R.fila.add(id);clearTimeout(filaT);filaT=setTimeout(async()=>{if(!R.user||!['admin','equipe'].includes(R.perfil))return;const ids=[...R.fila];R.fila.clear();if(!ETAS.size){try{await carregarEtas()}catch(e){}}const ls=[];for(const id of ids){try{const p=await detalhe(id);if(p&&p.codigo)ls.push(mapear(p))}catch(e){}}if(ls.length){try{await gravar(ls);status('Enviado agora: '+ls.map(l=>l.codigo).join(', '))}catch(e){status('Não consegui enviar: '+e.message)}}pintar()},2500)}
 
 /* ---------- painel ---------- */
 const css=`#fu-robo{position:fixed;left:250px;bottom:6px;z-index:99999;font:13px/1.4 system-ui,Segoe UI,sans-serif}#fu-robo>button{background:#0E6F86;color:#fff;border:0;border-radius:6px;padding:4px 10px;cursor:pointer;font:600 12px system-ui}#fu-robo>button.off{background:#8a979d}#fu-robo>button.err{background:#B3321E}
