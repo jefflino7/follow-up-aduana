@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Follow-Up Aduana ⇄ Sigraweb
 // @namespace    jefflino7.follow-up
-// @version      1.4.0
+// @version      1.5.0
 // @description  Lê os processos de importação do Sigraweb e mantém o Follow-Up Operacional atualizado em tempo real.
 // @match        https://app.sigraweb.com/*
 // @require      https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js
@@ -38,11 +38,14 @@ const BASE=()=>{try{return (window.options&&options.api&&options.api.base_url)||
 /* lista vem do painel Follow-Up Operacional do Sigra Insights (mesma consulta da aba Processos Aduana) */
 const PX='-public-id.-public-processo.id.';
 const CONSULTA={tabela:'imp_processo',colunas:[PX+'codigo',PX+'id_parceiro.-public-sis_empresa.id.nome',PX+'codigo_cliente','@exportadores','-public-id_pais_procedencia.-global-sx_pais.id.nome','doc_carga','dt_embarque','nome_veiculo','local_embarque','dt_previsao_chegada','dt_chegada_brasil','dt_presenca_carga','-public-id_recinto.-global-sx_recinto.id.nome',PX+'dt_registro','cd_di',PX+'canal_rfb','dt_liberacao','-public-id_transportador.-public-op_transportador_nacional.id.nome','dt_entrega_transportador','@container_numeros','tipo_carga',PX+'ultima_pendencia','observacao','@status','status',PX+'dt_fechamento','-public-id_modal.-global-sx_modal.id.nome',PX+'id_analista_despachante.-public-sis_usuario.id.nome'],ordenacao_coluna:PX+'codigo',ordenacao_direcao:'DESC',limite:500};
-const EXTRAS=[PX+'dt_solicitacao_fechamento','dt_saida_recinto','dt_liberacao_carregamento'];let comExtras=true;
+const EXTRAS=[PX+'dt_solicitacao_fechamento',PX+'dt_fechamento','dt_chegada_cliente','dt_saida_recinto','dt_liberacao_carregamento'];let extrasOk=null;
+async function pedir(cols,pagina){const H=svc('$http');return (await H({method:'POST',url:BASE()+'/empresa/'+EMP+'/painel-controle/widget-dados',data:{tipo:'tabela',consulta:Object.assign({},CONSULTA,{colunas:[...CONSULTA.colunas.filter(c=>!EXTRAS.includes(c)),...cols]}),filtros_painel:[],pagina:pagina},timeout:6e4})).data}
+async function testarExtras(){const ok=[];for(const c of EXTRAS){try{await pedir([c],1);ok.push(c)}catch(e){console.warn('[Follow-Up] coluna recusada pelo Insights:',c)}}extrasOk=ok;R.colunas=ok.length+' de '+EXTRAS.length+' colunas extras'}
 const PAG={total:0,paginas:0};
 async function lista(pagina){const H=svc('$http');if(!H)throw new Error('Sigraweb ainda carregando');let r;
-  try{r=(await H({method:'POST',url:BASE()+'/empresa/'+EMP+'/painel-controle/widget-dados',data:{tipo:'tabela',consulta:comExtras?Object.assign({},CONSULTA,{colunas:[...CONSULTA.colunas,...EXTRAS]}):CONSULTA,filtros_painel:[],pagina:pagina},timeout:6e4})).data}
-  catch(e){if(comExtras){comExtras=false;console.warn('[Follow-Up] colunas extras recusadas, usando a consulta do painel');return lista(pagina)}const m=e&&e.data&&(e.data.message||e.data.erro||e.data)||e&&e.statusText||e;throw new Error('Sigra Insights recusou a consulta: '+String(typeof m==='object'?JSON.stringify(m):m).slice(0,160))}
+  if(extrasOk===null)await testarExtras();
+  try{r=await pedir(extrasOk,pagina)}
+  catch(e){const m=e&&e.data&&(e.data.message||e.data.erro||e.data)||e&&e.statusText||e;throw new Error('Sigra Insights recusou a consulta: '+String(typeof m==='object'?JSON.stringify(m):m).slice(0,160))}
   PAG.total=+(r&&(r.total_registros||r.totalRegistros))||PAG.total;PAG.paginas=+(r&&(r.total_paginas||r.totalPaginas))||PAG.paginas;return (r&&r.registros)||[]}
 const assin=x=>{const o={};Object.keys(x).sort().forEach(k=>{if(k[0]!=='_'&&k[0]!=='$')o[k]=x[k]});const t=JSON.stringify(o);let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))>>>0;return h.toString(36)};
 async function detalhe(id){const H=svc('$http');if(!H)throw new Error('Sigraweb ainda carregando');const r=await H.get(BASE()+'/empresa/'+EMP+'/importacao/'+id);return r.data}
@@ -77,7 +80,7 @@ function mapearInsights(x){const g=k=>x[k]==null?'':String(x[k]),d=k=>{const v=g
   const r={codigo:cod,idsigra:String(x.id),importador:g(PX+'id_parceiro.-public-sis_empresa.id.nome'),ref:g(PX+'codigo_cliente'),exportador:g('@exportadores'),pais:g('-public-id_pais_procedencia.-global-sx_pais.id.nome'),
     bl:g('doc_carga'),bldata:d('dt_embarque'),navio:g('nome_veiculo'),porto:g('local_embarque'),etd:d('dt_embarque'),eta:d('dt_previsao_chegada'),chegada:d('dt_chegada_brasil'),presenca:d('dt_presenca_carga'),
     armazem:g('-public-id_recinto.-global-sx_recinto.id.nome'),registro:d(PX+'dt_registro'),duimp:g('cd_di'),canal:g(PX+'canal_rfb'),desemb:d('dt_liberacao'),transp:g('-public-id_transportador.-public-op_transportador_nacional.id.nome'),
-    entrega:d('dt_entrega_transportador'),saida:d('dt_saida_recinto'),agend:d('dt_liberacao_carregamento'),solfech:d(PX+'dt_solicitacao_fechamento'),cont:g('@container_numeros').replace(/\s*,\s*/g,' / '),lcl:g('tipo_carga'),pend:g(PX+'ultima_pendencia'),descricao:g('observacao'),status:g('status'),
+    entrega:d('dt_entrega_transportador')||d('dt_chegada_cliente'),saida:d('dt_saida_recinto'),agend:d('dt_liberacao_carregamento'),solfech:d(PX+'dt_solicitacao_fechamento'),cont:g('@container_numeros').replace(/\s*,\s*/g,' / '),lcl:g('tipo_carga'),pend:g(PX+'ultima_pendencia'),descricao:g('observacao'),status:g('status'),
     encerr:d(PX+'dt_fechamento')||(g('@status')==='Encerrados'?(d('dt_entrega_transportador')||d('dt_liberacao')||d(PX+'dt_registro')):''),
     modal:modal({modal:g('-public-id_modal.-global-sx_modal.id.nome'),codigo:cod}),analista:g(PX+'id_analista_despachante.-public-sis_usuario.id.nome')};
   Object.keys(r).forEach(k=>{if(r[k]==='')delete r[k]});r.__sinc=Date.now();r.__fonte='insights';return r}
@@ -95,7 +98,7 @@ async function ciclo(completo,limite){if(R.rodando)return;R.rodando=true;R.erro=
       if(enc){if(g!==h&&x[PX+'codigo']){const r=mapearInsights(x);r.__h=h;rapidos.push(r)}continue}
       if(completo||g===undefined||g!==h)fila.push([id,h])}
     if(rapidos.length){status('Gravando '+rapidos.length+' encerrados…');for(let i=0;i<rapidos.length;i+=150)await gravar(rapidos.slice(i,i+150))}
-    R.diag=vistos.size+' no Insights, '+fila.length+' abertos e '+rapidos.length+' encerrados atualizados';
+    R.diag=(R.colunas?R.colunas+'; ':'')+vistos.size+' no Insights, '+fila.length+' abertos e '+rapidos.length+' encerrados atualizados';
     const ids=fila.slice(0,limite||1e9),linhas=[];
     for(let i=0;i<ids.length;i++){status('Lendo processo '+(i+1)+' de '+ids.length);let p=null;try{p=await detalhe(ids[i][0])}catch(e){}if(p&&p.codigo&&!p.cancelado){const r=mapear(p);r.__h=ids[i][1];linhas.push(r);lidos++}
       if(!limite&&linhas.length>=40){await gravar(linhas.splice(0));}await sleep(ESPERA)}
