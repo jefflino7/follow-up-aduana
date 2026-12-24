@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Follow-Up Aduana ⇄ Sigraweb
 // @namespace    jefflino7.follow-up
-// @version      1.1.0
+// @version      1.2.0
 // @description  Lê os processos de importação do Sigraweb e mantém o Follow-Up Operacional atualizado em tempo real.
 // @match        https://app.sigraweb.com/*
 // @require      https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js
@@ -37,7 +37,7 @@ function svc(n){const i=inj();try{return i&&i.get(n)}catch(e){return null}}
 const BASE=()=>{try{return (window.options&&options.api&&options.api.base_url)||API}catch(e){return API}};
 /* lista vem do painel Follow-Up Operacional do Sigra Insights (mesma consulta da aba Processos Aduana) */
 const PX='-public-id.-public-processo.id.';
-const CONSULTA={tabela:'imp_processo',colunas:[PX+'codigo',PX+'id_parceiro.-public-sis_empresa.id.nome',PX+'codigo_cliente','@exportadores','-public-id_pais_procedencia.-global-sx_pais.id.nome','doc_carga','dt_embarque','nome_veiculo','local_embarque','dt_previsao_chegada','dt_chegada_brasil','dt_presenca_carga','-public-id_recinto.-global-sx_recinto.id.nome',PX+'dt_registro','cd_di',PX+'canal_rfb','dt_liberacao','-public-id_transportador.-public-op_transportador_nacional.id.nome','dt_entrega_transportador','@container_numeros','tipo_carga',PX+'ultima_pendencia','observacao','@status','status'],ordenacao_coluna:PX+'codigo',ordenacao_direcao:'DESC',limite:500};
+const CONSULTA={tabela:'imp_processo',colunas:[PX+'codigo',PX+'id_parceiro.-public-sis_empresa.id.nome',PX+'codigo_cliente','@exportadores','-public-id_pais_procedencia.-global-sx_pais.id.nome','doc_carga','dt_embarque','nome_veiculo','local_embarque','dt_previsao_chegada','dt_chegada_brasil','dt_presenca_carga','-public-id_recinto.-global-sx_recinto.id.nome',PX+'dt_registro','cd_di',PX+'canal_rfb','dt_liberacao','-public-id_transportador.-public-op_transportador_nacional.id.nome','dt_entrega_transportador','@container_numeros','tipo_carga',PX+'ultima_pendencia','observacao','@status','status',PX+'dt_fechamento','-public-id_modal.-global-sx_modal.id.nome',PX+'id_analista_despachante.-public-sis_usuario.id.nome'],ordenacao_coluna:PX+'codigo',ordenacao_direcao:'DESC',limite:500};
 const PAG={total:0,paginas:0};
 async function lista(pagina){const H=svc('$http');if(!H)throw new Error('Sigraweb ainda carregando');let r;
   try{r=(await H({method:'POST',url:BASE()+'/empresa/'+EMP+'/painel-controle/widget-dados',data:{tipo:'tabela',consulta:CONSULTA,filtros_painel:[],pagina:pagina},timeout:6e4})).data}
@@ -68,6 +68,15 @@ async function gravar(linhas){const por={};linhas.forEach(r=>{const k=chave(r.co
   const ls=Object.keys(por);for(let i=0;i<ls.length;i+=8){const b=db.batch();ls.slice(i,i+8).forEach(l=>{const ref=db.collection('fu_lotes').doc(l);b.set(ref,{t:FV.serverTimestamp()},{merge:true});b.update(ref,...por[l])});await b.commit()}}
 async function remover(chaves){const por={};chaves.forEach(k=>{const l=lote(k);(por[l]=por[l]||[]).push(new FP('p',k),FV.delete())});const b=db.batch();Object.keys(por).forEach(l=>b.update(db.collection('fu_lotes').doc(l),...por[l]));if(Object.keys(por).length)await b.commit()}
 
+function mapearInsights(x){const g=k=>x[k]==null?'':String(x[k]),d=k=>{const v=g(k);return v?v.slice(0,10):''};const cod=g(PX+'codigo');
+  const r={codigo:cod,idsigra:String(x.id),importador:g(PX+'id_parceiro.-public-sis_empresa.id.nome'),ref:g(PX+'codigo_cliente'),exportador:g('@exportadores'),pais:g('-public-id_pais_procedencia.-global-sx_pais.id.nome'),
+    bl:g('doc_carga'),bldata:d('dt_embarque'),navio:g('nome_veiculo'),porto:g('local_embarque'),etd:d('dt_embarque'),eta:d('dt_previsao_chegada'),chegada:d('dt_chegada_brasil'),presenca:d('dt_presenca_carga'),
+    armazem:g('-public-id_recinto.-global-sx_recinto.id.nome'),registro:d(PX+'dt_registro'),duimp:g('cd_di'),canal:g(PX+'canal_rfb'),desemb:d('dt_liberacao'),transp:g('-public-id_transportador.-public-op_transportador_nacional.id.nome'),
+    entrega:d('dt_entrega_transportador'),cont:g('@container_numeros').replace(/\s*,\s*/g,' / '),lcl:g('tipo_carga'),pend:g(PX+'ultima_pendencia'),descricao:g('observacao'),status:g('status'),
+    encerr:d(PX+'dt_fechamento')||(g('@status')==='Encerrados'?(d('dt_entrega_transportador')||d('dt_liberacao')||d(PX+'dt_registro')):''),
+    modal:modal({modal:g('-public-id_modal.-global-sx_modal.id.nome'),codigo:cod}),analista:g(PX+'id_analista_despachante.-public-sis_usuario.id.nome')};
+  Object.keys(r).forEach(k=>{if(r[k]==='')delete r[k]});r.__sinc=Date.now();r.__fonte='insights';return r}
+
 /* ---------- leitura do Sigraweb ---------- */
 async function ciclo(completo,limite){if(R.rodando)return;R.rodando=true;R.erro='';const t0=Date.now();let lidos=0,alt=0;
   const guardados=new Map();
@@ -76,17 +85,17 @@ async function ciclo(completo,limite){if(R.rodando)return;R.rodando=true;R.erro=
     for(;pg<=60;pg++){status('Lendo o Sigra Insights · página '+pg+(PAG.paginas?' de '+PAG.paginas:'')+' · '+vistos.size+' processos');const it=await lista(pg);if(!it.length)break;
       for(const x of it){if(x&&x.id&&!vistos.has(x.id))vistos.set(x.id,x)}
       if(limite&&vistos.size>=limite*4)break;if(PAG.paginas&&pg>=PAG.paginas)break;await sleep(ESPERA)}
-    const fila=[];for(const [id,x] of vistos){const enc=String(x['@status']||'')==='Encerrados',g=guardados.get(String(id)),h=assin(x);
+    const fila=[],rapidos=[];for(const [id,x] of vistos){const enc=String(x['@status']||'')==='Encerrados',g=guardados.get(String(id)),h=assin(x);
       if(limite){if(!enc)fila.push([id,h]);continue}
-      if(g===undefined){if(!enc)fila.push([id,h]);continue}
-      if(completo||g!==h)fila.push([id,h])}
-    R.diag=vistos.size+' no Insights, '+fila.length+' para atualizar';
+      if(enc){if(g!==h&&x[PX+'codigo']){const r=mapearInsights(x);r.__h=h;rapidos.push(r)}continue}
+      if(completo||g===undefined||g!==h)fila.push([id,h])}
+    if(rapidos.length){status('Gravando '+rapidos.length+' encerrados…');for(let i=0;i<rapidos.length;i+=150)await gravar(rapidos.slice(i,i+150))}
+    R.diag=vistos.size+' no Insights, '+fila.length+' abertos e '+rapidos.length+' encerrados atualizados';
     const ids=fila.slice(0,limite||1e9),linhas=[];
     for(let i=0;i<ids.length;i++){status('Lendo processo '+(i+1)+' de '+ids.length);let p=null;try{p=await detalhe(ids[i][0])}catch(e){}if(p&&p.codigo&&!p.cancelado){const r=mapear(p);r.__h=ids[i][1];linhas.push(r);lidos++}
       if(!limite&&linhas.length>=40){await gravar(linhas.splice(0));}await sleep(ESPERA)}
     if(limite){R.teste=linhas;status(linhas.length?'Teste pronto: '+linhas.length+' processos lidos, nada gravado.':'Teste: nenhum processo lido ('+(R.diag||'')+')');return}
-    if(linhas.length)await gravar(linhas);alt=lidos;
-    if(completo){status('Limpando encerrados antigos…');const corte=new Date(Date.now()-120*864e5).toISOString().slice(0,10),velhos=[];const s=await db.collection('fu_lotes').get();s.forEach(d=>{const p=(d.data()||{}).p||{};Object.keys(p).forEach(k=>{const r=p[k]||{},fim=r.encerr||r.entrega||'';if(fim&&fim<corte)velhos.push(k)})});if(velhos.length)await remover(velhos)}
+    if(linhas.length)await gravar(linhas);alt=lidos+rapidos.length;
     const up={ultima:{em:FV.serverTimestamp(),por:R.user.uid,ini:R.ini||'',lidos,alterados:alt,seg:Math.round((Date.now()-t0)/1000),erro:''}};if(completo)up.completa={em:FV.serverTimestamp(),dia:new Date().toISOString().slice(0,10)};
     await db.collection('fu_robo').doc('estado').set(up,{merge:true});R.ult=Date.now();R.lidos=lidos;R.alt=alt;status((completo?'Leitura completa':'Atualizado')+': '+alt+' processos às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+' ('+(R.diag||'')+')')}
   catch(e){R.erro=String(e&&e.message||e);status('Erro: '+R.erro);try{await db.collection('fu_robo').doc('estado').set({ultima:{em:FV.serverTimestamp(),por:R.user.uid,ini:R.ini||'',erro:R.erro}},{merge:true})}catch(_){}}
