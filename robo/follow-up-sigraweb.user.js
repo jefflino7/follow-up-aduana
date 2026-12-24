@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Follow-Up Aduana ⇄ Sigraweb
 // @namespace    jefflino7.follow-up
-// @version      1.5.2
+// @version      1.6.0
 // @description  Lê os processos de importação do Sigraweb e mantém o Follow-Up Operacional atualizado em tempo real.
 // @match        https://app.sigraweb.com/*
 // @require      https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js
@@ -22,7 +22,7 @@ const CFG=window.FU_FIREBASE_ROBO||/*CONFIG*/{
   messagingSenderId: "190832528163",
   appId: "1:190832528163:web:38372dcdbcf580775e1a96"
 }/*FIM*/;
-const EMP='106827',API='https://api.sigraweb.com',CICLO=10*60e3,LEASE=4*60e3,NL=16,ESPERA=350;
+const VER='1.6.0',EMP='106827',API='https://api.sigraweb.com',CICLO=10*60e3,LEASE=4*60e3,NL=16,ESPERA=350;
 const chave=c=>String(c).replace(/[^A-Za-z0-9-]/g,'_'),lote=k=>{let h=0;for(const ch of k)h=(h*31+ch.charCodeAt(0))>>>0;return String(h%NL)};
 const pad=n=>String(n).padStart(2,'0'),dia=s=>{if(!s)return'';const t=new Date(s);return isNaN(t)?'':t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),ABA=Math.random().toString(36).slice(2,10),tms=v=>v&&v.toMillis?v.toMillis():typeof v==='number'?v:0;
@@ -104,7 +104,7 @@ async function ciclo(completo,limite){if(R.rodando)return;R.rodando=true;R.erro=
       if(!limite&&linhas.length>=40){await gravar(linhas.splice(0));}await sleep(ESPERA)}
     if(limite){R.teste=linhas;status(linhas.length?'Teste pronto: '+linhas.length+' processos lidos, nada gravado.':'Teste: nenhum processo lido ('+(R.diag||'')+')');return}
     if(linhas.length)await gravar(linhas);alt=lidos+rapidos.length;
-    const up={ultima:{em:FV.serverTimestamp(),por:R.user.uid,ini:R.ini||'',lidos,alterados:alt,seg:Math.round((Date.now()-t0)/1000),erro:''}};if(completo)up.completa={em:FV.serverTimestamp(),dia:new Date().toISOString().slice(0,10)};
+    const up={ultima:{em:FV.serverTimestamp(),por:R.user.uid,ini:R.ini||'',lidos,alterados:alt,seg:Math.round((Date.now()-t0)/1000),erro:''}};if(completo&&!limite)up.completa={em:FV.serverTimestamp(),dia:new Date().toISOString().slice(0,10),ver:VER};up.ultima.ver=VER;
     await db.collection('fu_robo').doc('estado').set(up,{merge:true});R.ult=Date.now();R.lidos=lidos;R.alt=alt;status((completo?'Leitura completa':'Atualizado')+': '+alt+' processos às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+' ('+(R.diag||'')+')')}
   catch(e){R.erro=String(e&&e.message||e);status('Erro: '+R.erro);try{await db.collection('fu_robo').doc('estado').set({ultima:{em:FV.serverTimestamp(),por:R.user.uid,ini:R.ini||'',erro:R.erro}},{merge:true})}catch(_){}}
   finally{R.rodando=false;pintar()}}
@@ -113,7 +113,7 @@ async function ciclo(completo,limite){if(R.rodando)return;R.rodando=true;R.erro=
 async function disputar(){if(!R.user||!R.ligado||!['admin','equipe'].includes(R.perfil))return;const ref=db.collection('fu_robo').doc('estado');
   try{R.lider=await db.runTransaction(async tx=>{const d=await tx.get(ref),x=d.exists?d.data():{},l=x.lider||{},agora=Date.now();if(!l.ate||tms(l.ate)<agora||l.aba===ABA){tx.set(ref,{lider:{uid:R.user.uid,ini:R.ini||'',nome:R.nome||'',aba:ABA,ate:agora+LEASE}},{merge:true});return true}return false});
     if(R.lider){const x=(await ref.get()).data()||{},ult=tms(x.ultima&&x.ultima.em),hojeS=new Date().toISOString().slice(0,10),h=new Date().getHours();
-      if(!(x.completa&&x.completa.dia===hojeS)&&h>=6)await ciclo(true);else if(!ult||Date.now()-ult>=CICLO)await ciclo(false)}
+      if(!(x.completa&&x.completa.ver===VER)||(!(x.completa&&x.completa.dia===hojeS)&&h>=6))await ciclo(true);else if(!ult||Date.now()-ult>=CICLO)await ciclo(false)}
     else status('Outra aba da equipe está lendo o Sigraweb. Esta fica de reserva.')}catch(e){status('Sem conexão com o Follow-Up: '+(e.message||e))}pintar()}
 setInterval(disputar,60e3);
 
@@ -133,12 +133,12 @@ function pintar(){const cls=!R.user?'off':R.erro?'err':R.ligado?'':'off',rot='�
   let pn='';if(R.aberto){if(!R.user)pn=`<h3>Robô Follow-Up</h3><p>Entre com o mesmo e-mail e senha do Follow-Up.</p><input id="fu-em" type="email" placeholder="E-mail" autocomplete="username"><input id="fu-se" type="password" placeholder="Senha" autocomplete="current-password"><div class="b"><button class="p" data-fu="in">Entrar</button><button data-fu="x">Fechar</button></div>${R.erro?`<p class="e">${e(R.erro)}</p>`:''}`;
     else pn=`<h3>Robô Follow-Up</h3><p>${e(R.nome||'')} · ${e(R.perfil)}</p><p><b>${e(R.st)}</b></p><p>${R.lider?'Esta aba está lendo o Sigraweb para a equipe.':'Esta aba está de reserva.'} Processos salvos aqui são enviados na hora.</p>${!['admin','equipe'].includes(R.perfil)?'<p class="e">Seu perfil no Follow-Up não permite gravar. Peça ao administrador.</p>':''}
       <label style="display:flex;gap:6px;align-items:center;font-size:12.5px"><input type="checkbox" data-fu="lig" style="width:auto"${R.ligado?' checked':''}> Ler o Sigraweb a cada 10 minutos</label>
-      <div class="b"><button class="p" data-fu="ag">Atualizar agora</button><button data-fu="te">Teste com 5 processos</button><button data-fu="out">Sair</button><button data-fu="x">Fechar</button></div>${R.teste?`<pre>${e(R.teste.map(r=>r.codigo+' · '+(r.importador||'')+' · ETA '+(r.eta||'-')+' · cheg '+(r.chegada||'-')+' · reg '+(r.registro||'-')+' · desemb '+(r.desemb||'-')+(r.cont?' · '+r.cont:'')).join('\n'))}</pre>`:''}`}
+      <div class="b"><button class="p" data-fu="ag">Atualizar agora</button><button data-fu="rc" title="Relê todos os processos abertos no Sigraweb (alguns minutos)">Releitura completa</button><button data-fu="te">Teste com 5 processos</button><button data-fu="out">Sair</button><button data-fu="x">Fechar</button></div>${R.teste?`<pre>${e(R.teste.map(r=>r.codigo+' · '+(r.importador||'')+' · ETA '+(r.eta||'-')+' · cheg '+(r.chegada||'-')+' · reg '+(r.registro||'-')+' · desemb '+(r.desemb||'-')+(r.cont?' · '+r.cont:'')).join('\n'))}</pre>`:''}`}
   box.innerHTML=`${pn?`<div id="fu-pn">${pn}</div>`:''}<button class="${cls}" data-fu="tg" title="${e(R.st)}">${rot}</button>`}
 box.addEventListener('click',async ev=>{const b=ev.target.closest('[data-fu]');if(!b)return;const a=b.dataset.fu;
   if(a==='tg'){R.aberto=!R.aberto;pintar();return}if(a==='x'){R.aberto=false;pintar();return}
   if(a==='in'){R.erro='';try{await auth.signInWithEmailAndPassword(document.getElementById('fu-em').value.trim(),document.getElementById('fu-se').value)}catch(er){R.erro='E-mail ou senha incorretos.';pintar()}return}
-  if(a==='out'){auth.signOut();return}if(a==='ag'){ciclo(false);return}if(a==='te'){R.teste=null;ciclo(true,5);return}});
+  if(a==='out'){auth.signOut();return}if(a==='ag'){ciclo(false);return}if(a==='rc'){ciclo(true);return}if(a==='te'){R.teste=null;ciclo(true,5);return}});
 box.addEventListener('change',ev=>{if(ev.target.dataset.fu==='lig'){R.ligado=ev.target.checked;LSs('ligado',R.ligado?'1':'0');if(R.ligado)disputar();pintar()}});
 auth.onAuthStateChanged(async u=>{R.user=u;R.lider=false;if(u){try{const d=await db.collection('fu_usuarios').doc(u.uid).get(),x=d.data()||{};R.perfil=x.perfil||'pendente';R.ini=x.ini;R.nome=(x.nome||'')+' '+(x.sobrenome||'');status('Conectado.');setTimeout(disputar,4000)}catch(er){R.perfil='';status('Sem acesso ao Follow-Up.')}}else status('Entre para ativar.');pintar()});
 pintar();

@@ -139,6 +139,6 @@ const hOrig=header;header=function(A){let h=hOrig(A);
   return h};
 const mOrig=menu;menu=function(A){if(S.v==='imp'||S.v==='mapa')S.v='geral';if(S.v==='sf')S.v='en';let h=mOrig(A);h=h.replace(/<button data-a="v" data-x="imp"[^]*?<\/button>/,'').replace(/<button data-a="v" data-x="mapa"[^]*?<\/button>/,'').replace(/<span>Compartilhar[^<]*<\/span>/,'<span>Robô Sigraweb</span>');
   const r=N.robo&&N.robo.ultima,em=r&&tms(r.em),ha=em?Math.round((Date.now()-em)/60e3):null;
-  h=h.replace(/<div class="foot">[^]*<\/div><\/aside>$/,`<div class="foot"><strong>Sigraweb · tempo real</strong><span>${S.rows.length.toLocaleString('pt-BR')} processos</span><span class="sy">${ha===null?'Robô ainda não leu o Sigraweb':'Robô leu o Sigraweb '+(ha<1?'agora':'há '+(ha<60?ha+' min':Math.round(ha/60)+' h'))}</span></div></aside>`);return h};
+  h=h.replace(/<div class="foot">[^]*<\/div><\/aside>$/,`<div class="foot"><strong>Sigraweb · tempo real</strong><span>${S.rows.length.toLocaleString('pt-BR')} processos</span><span class="sy">${ha===null?'Robô ainda não leu o Sigraweb':'Robô leu o Sigraweb '+(ha<1?'agora':'há '+(ha<60?ha+' min':Math.round(ha/60)+' h'))+(r&&r.ver?' · robô '+r.ver:'')}</span></div></aside>`);return h};
 redraw();
 })();
