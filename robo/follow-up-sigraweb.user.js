@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Follow-Up Aduana ⇄ Sigraweb
 // @namespace    jefflino7.follow-up
-// @version      1.0.2
+// @version      1.0.3
 // @description  Lê os processos de importação do Sigraweb e mantém o Follow-Up Operacional atualizado em tempo real.
 // @match        https://app.sigraweb.com/*
 // @require      https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js
@@ -36,7 +36,7 @@ function inj(){try{const i=window.angular&&angular.element(document.body).inject
 function svc(n){const i=inj();try{return i&&i.get(n)}catch(e){return null}}
 const BASE=()=>{try{return (window.options&&options.api&&options.api.base_url)||API}catch(e){return API}};
 const PAG={tam:0,ultimo:false,amostra:null};
-async function lista(filtros,pagina){const RS=svc('RelatorioService');if(!RS)throw new Error('Sigraweb ainda carregando');const r=await RS.getDadosRelatorio({id:EMP},'importacao',filtros,pagina);
+async function lista(filtros,pagina){const H=svc('$http');if(!H)throw new Error('Sigraweb ainda carregando');let r;try{r=(await H.post(BASE()+'/empresa/'+EMP+'/importacao/relatorios/preview?pagina='+pagina,filtros)).data;if(window.JSOG)r=JSOG.parse(JSON.stringify(r))}catch(e){const m=e&&e.data&&(e.data.message||e.data.erro||e.data)||e&&e.statusText||e;throw new Error('Lista do Sigraweb recusou o filtro ('+(filtros.map(x=>x.campo+' '+x.operacao).join(', '))+'): '+String(typeof m==='object'?JSON.stringify(m):m).slice(0,160))}
   let it=Array.isArray(r)?r:(r&&(r.content||r.lista||r.dados||r.itens||r.processos))||[];PAG.ultimo=!!(r&&!Array.isArray(r)&&(r.last===true||(r.totalPages!=null&&pagina>=r.totalPages-1)));
   if(pagina===0&&it.length>PAG.tam)PAG.tam=it.length;if(!PAG.amostra&&it[0])PAG.amostra=Object.keys(it[0]).slice(0,30).join(', ');
   return it.map(x=>x&&typeof x==='object'?Object.assign({},x,{id:x.id||x.idProcesso||x.processoId||(x.processo&&x.processo.id)}):x)}
@@ -65,14 +65,15 @@ async function gravar(linhas){const por={};linhas.forEach(r=>{const k=chave(r.co
 async function remover(chaves){const por={};chaves.forEach(k=>{const l=lote(k);(por[l]=por[l]||[]).push(new FP('p',k),FV.delete())});const b=db.batch();Object.keys(por).forEach(l=>b.update(db.collection('fu_lotes').doc(l),...por[l]));if(Object.keys(por).length)await b.commit()}
 
 /* ---------- leitura do Sigraweb ---------- */
-const F_ABERTOS=[[{campo:'cancelado',operacao:'pendente',valores:null},{campo:'dtCriacao',operacao:'Ultimos 6 meses',valores:[]},{campo:'id',operacao:'ordem',valores:['decrescente']}],
-  [{campo:'cancelado',operacao:'pendente',valores:null},{campo:'dtFechamento',operacao:'pendente',valores:null},{campo:'dtCriacao',operacao:'ano passado',valores:[]},{campo:'id',operacao:'ordem',valores:['decrescente']}]];
+const ORD={campo:'dtCriacao',operacao:'ordem',valores:['decrescente']};
+const F_ABERTOS=[[{campo:'dtCriacao',operacao:'Ultimos 6 meses',valores:[]},ORD],
+  [{campo:'dtCriacao',operacao:'ano passado',valores:[]},{campo:'dtFechamento',operacao:'pendente',valores:null},ORD]];
 async function ciclo(completo,limite){if(R.rodando)return;R.rodando=true;R.erro='';const t0=Date.now();let lidos=0,alt=0;const est=(await db.collection('fu_robo').doc('estado').get()).data()||{},marca=completo?'':String(est.marca||''),novaMarca=[marca];
   const vistos=new Map(),diag=[];let guardados=null;
   if(!completo&&!limite){guardados=new Map();const sn=await db.collection('fu_lotes').get();sn.forEach(d=>{const pp=(d.data()||{}).p||{};Object.keys(pp).forEach(k=>{const r=pp[k]||{};if(r.idsigra)guardados.set(String(r.idsigra),String(r.__mod||''))})})}
   try{for(const f of F_ABERTOS){let paginas=0;try{for(let pg=0;pg<80;pg++){status((completo?'Leitura completa':'Buscando mudanças')+' · página '+(pg+1)+' · '+vistos.size+' processos');const it=await lista(f,pg);paginas++;if(!it.length)break;
         let novos=0;for(const x of it){if(!x||!x.id)continue;if(!vistos.has(x.id)){novos++;vistos.set(x.id,x)}const mod=String(x.dtModificacao||'');if(mod>novaMarca[0])novaMarca[0]=mod}
-        if(!novos||PAG.ultimo||it.length<50||(limite&&vistos.size>=limite))break;await sleep(ESPERA)}}catch(er){if(f===F_ABERTOS[0])throw er;console.warn('[Follow-Up] filtro extra falhou',er)}
+        if(!novos||PAG.ultimo||it.length<50||(limite&&vistos.size>=limite))break;await sleep(ESPERA)}}catch(er){if(f===F_ABERTOS[0])throw er;console.warn('[Follow-Up] filtro extra falhou',er);diag.push('filtro do ano passado falhou')}
       diag.push(paginas+' pág.');if(limite&&vistos.size>=limite)break}
     if(guardados){for(const [id,x] of [...vistos]){const g=guardados.get(String(id)),mod=String(x.dtModificacao||'');if(g!==undefined&&mod&&g===mod)vistos.delete(id)}}
     R.diag=diag.join(' + ')+' na lista';
