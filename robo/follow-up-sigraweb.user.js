@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Follow-Up Aduana ⇄ Sigraweb
 // @namespace    jefflino7.follow-up
-// @version      1.7.0
+// @version      1.7.1
 // @description  Lê os processos de importação do Sigraweb e mantém o Follow-Up Operacional atualizado em tempo real.
 // @match        https://app.sigraweb.com/*
 // @require      https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js
@@ -126,7 +126,7 @@ let filaT=null;function agendar(id){R.fila.add(id);clearTimeout(filaT);filaT=set
 /* ---------- painel ---------- */
 const css=`#fu-robo{position:fixed;left:250px;bottom:6px;z-index:99999;font:13px/1.4 system-ui,Segoe UI,sans-serif}#fu-robo>button{background:#0E6F86;color:#fff;border:0;border-radius:6px;padding:4px 10px;cursor:pointer;font:600 12px system-ui}#fu-robo>button.off{background:#8a979d}#fu-robo>button.err{background:#B3321E}
 #fu-pn{position:absolute;bottom:32px;left:0;width:330px;background:#fff;color:#132A35;border:1px solid #D5DFE3;border-radius:10px;box-shadow:0 10px 30px rgba(8,20,26,.25);padding:14px;display:grid;gap:9px}#fu-pn h3{margin:0;font:600 15px system-ui}#fu-pn p{margin:0;color:#566B76;font-size:12.5px}#fu-pn input{width:100%;box-sizing:border-box;padding:7px;border:1px solid #D5DFE3;border-radius:6px;font:13px system-ui}#fu-pn .b{display:flex;gap:6px;flex-wrap:wrap}#fu-pn .b button{border:1px solid #D5DFE3;background:#fff;border-radius:6px;padding:6px 10px;cursor:pointer;font:500 12.5px system-ui}#fu-pn .b button.p{background:#0E6F86;color:#fff;border-color:#0E6F86}#fu-pn .e{color:#B3321E}#fu-pn pre{max-height:180px;overflow:auto;background:#F2F5F6;padding:6px;border-radius:6px;font:11px ui-monospace,monospace;margin:0;white-space:pre-wrap}`;
-const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);const box=document.createElement('div');box.id='fu-robo';document.body.appendChild(box);
+const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);const box=document.createElement('div');box.id='fu-robo';box.setAttribute('data-aduana-robo','Follow-Up Aduana');document.body.appendChild(box);
 function status(t){R.st=t;pintar()}
 const e=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function pintar(){const cls=!R.user?'off':R.erro?'err':R.ligado?'':'off',rot='⇄ Follow-Up'+(R.rodando?' …':R.lider?' ●':'');
