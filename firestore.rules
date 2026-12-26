@@ -25,12 +25,12 @@ service cloud.firestore {
 
     match /fu_usuarios/{uid} {
       allow read: if logado();
-      // Cada pessoa cria o próprio cadastro como "pendente". Só o dono (primeiro acesso) nasce administrador.
-      allow create: if logado() && request.auth.uid == uid
-        && (request.resource.data.perfil == 'pendente'
-            || (request.resource.data.perfil == 'admin'
-                && getAfter(/databases/$(db)/documents/fu_config/dono).data.uid == request.auth.uid
-                && !exists(/databases/$(db)/documents/fu_config/dono)));
+      // Só o administrador cria acessos. A única exceção é o primeiro acesso (dono), que nasce administrador.
+      allow create: if admin()
+        || (logado() && request.auth.uid == uid
+            && request.resource.data.perfil == 'admin'
+            && getAfter(/databases/$(db)/documents/fu_config/dono).data.uid == request.auth.uid
+            && !exists(/databases/$(db)/documents/fu_config/dono));
       // A própria pessoa altera seus dados, mas não o perfil. O administrador altera tudo.
       allow update: if admin() || (logado() && request.auth.uid == uid && request.resource.data.perfil == resource.data.perfil);
       allow delete: if admin();
