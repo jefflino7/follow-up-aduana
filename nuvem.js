@@ -63,6 +63,26 @@ let presT=null,ultTela='';function presenca(forcar){if(!N.user||!N.nomeOk)return
 setInterval(()=>presenca(true),120e3);setInterval(()=>presenca(false),5e3);
 setInterval(()=>{if(N.online.length)tela()},60e3);
 
+
+(function(){if(document.getElementById('lgcss'))return;const st=document.createElement('style');st.id='lgcss';st.textContent=`
+.ov.lgov{background:#0B2029;background-image:radial-gradient(circle at 18% 22%,rgba(17,137,90,.35),transparent 45%),radial-gradient(circle at 85% 80%,rgba(226,192,110,.18),transparent 40%),repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 44px),repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 1px,transparent 1px 44px);padding:20px;align-items:center}
+.lgbox{display:grid;grid-template-columns:1fr 1fr;width:min(880px,100%);border-radius:20px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.45);background:var(--panel)}
+.lgart{background:linear-gradient(155deg,#0E3B2C 0%,#0B2A22 55%,#081B16 100%);color:#EAF4EF;padding:38px 34px;display:flex;flex-direction:column;gap:14px;position:relative;overflow:hidden}
+.lgart::after{content:'';position:absolute;right:-90px;bottom:-90px;width:260px;height:260px;border-radius:50%;border:1px solid rgba(226,192,110,.25);box-shadow:0 0 0 30px rgba(226,192,110,.05),0 0 0 60px rgba(226,192,110,.03)}
+.lgbig{display:block;width:110px;height:110px}.lgbig svg{width:100%;height:100%}
+.lgart b{font:600 32px/1.1 var(--f-disp);letter-spacing:-.4px}
+.lgemp{color:#E2C06E;font-size:13px;letter-spacing:.8px}
+.lgart ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:10px;font-size:14px;color:#C9DDD4}
+.lgart li{display:flex;gap:10px;align-items:center}.lgart li::before{content:'';width:8px;height:8px;border-radius:50%;background:#E2C06E;flex:none}
+.lgfm{padding:40px 36px 26px;display:grid;gap:14px;align-content:center;background:var(--panel)}
+.lgfm h2{font:600 26px var(--f-disp);margin:0 0 4px;color:var(--fg)}
+.lgfm label{display:grid;gap:6px;font-size:13px;color:var(--muted)}.lgfm input{min-height:44px;font-size:15px;border-radius:10px}
+.lgfm input:focus{border-color:#11895A;box-shadow:0 0 0 3px rgba(17,137,90,.18);outline:none}
+.lgacts{display:flex;gap:8px;justify-content:stretch}.lgacts button{flex:1;justify-content:center;min-height:44px;border-radius:10px;font-size:15px}
+.lgacts .pri{background:linear-gradient(180deg,#14935F,#0B6B43);border-color:#0B6B43;color:#fff;font-weight:600}.lgacts .pri:hover{filter:brightness(1.08)}
+.lgfm .lnk{color:#0B6B43}.lgrod{margin:8px 0 0;text-align:center;font-size:11.5px;color:var(--muted)}
+@media (max-width:720px){.ov.lgov{padding:14px;align-items:flex-start;overflow:auto}.lgbox{grid-template-columns:1fr;border-radius:16px}.lgart{padding:22px 22px 18px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 14px}.lgbig{width:64px;height:64px}.lgart b{font-size:22px}.lgart b br{display:none}.lgart ul,.lgart::after{display:none}.lgemp{width:100%}.lgfm{padding:24px 22px 18px}}
+`;document.head.appendChild(st)})();
 /* ---------- login ---------- */
 auth.onAuthStateChanged(async u=>{N.unsub.forEach(x=>{try{x()}catch(e){}});N.unsub=[];N.user=u;N.perfil='';N.nomeOk=false;N.lotes={};N.equipe={};N.carregou=0;
   S.rows=[];S.manual={};S.log=[];S.users=[];S.me='';S.ok='';
@@ -81,7 +101,8 @@ loginDialog=function(){if(!S.login)return'';const L=S.login,lab='display:grid;ga
   else if(L.modo==='semacesso'){tit='Acesso não liberado';sub='Este login não está cadastrado no Follow-Up. Peça ao administrador para criar o seu acesso em Usuários.';bt=`<button type="button" class="pri" data-a="lgsair">Sair</button>`}
   else if(L.modo==='pendente'){tit='Aguardando liberação';sub='Seu acesso foi criado. Peça ao administrador para liberar em Usuários. Esta tela atualiza sozinha.';bt=`<button type="button" data-a="lgsair">Sair</button><button type="button" class="pri" data-a="lgrecheck">Já fui liberado</button>`}
   if(L.modo==='reset'){tit='Redefinir senha';sub='Enviaremos um link para o seu e-mail.';corpo=`<label style="${lab}" for="lge">E-mail<input id="lge" type="email" value="${esc(L.email||'')}"></label>`;bt=`<button type="button" data-a="lgmodo" data-x="entrar">Voltar</button><button type="submit" class="pri">Enviar link</button>`}
-  return `<div class="ov"><form class="pop neutra" id="lgform" role="dialog" aria-modal="true" aria-labelledby="lgtit" style="max-width:420px" novalidate><div style="text-align:center"><i class="lgmark" style="margin:0 auto" aria-hidden="true">${typeof MARCA==='function'?MARCA('lg'):''}</i><p class="note" style="margin:6px 0 10px;font:600 13px var(--f-disp);letter-spacing:.4px;color:var(--marca)">Follow-Up Operacional · Aduana</p><h2 id="lgtit">${tit}</h2><p class="note">${sub}</p></div>${corpo}${L.err?`<p class="err" role="alert" style="margin:0">${esc(L.err)}</p>`:''}${L.ok?`<p class="note" role="status" style="margin:0;color:var(--ok)">${esc(L.ok)}</p>`:''}<div class="acts" style="justify-content:center">${bt}</div>${L.modo==='entrar'?'<p class="note" style="margin:0;text-align:center"><button type="button" class="lnk" data-a="lgmodo" data-x="reset">Esqueci a senha</button></p>':''}</form></div>`};
+  const MK=typeof MARCA==='function'?MARCA('lg'):'';
+  return `<div class="ov lgov"><div class="lgbox"><div class="lgart"><i class="lgbig" aria-hidden="true">${MK}</i><b>Follow-Up <br>Operacional</b><span class="lgemp">Aduana · Despacho aduaneiro</span><ul><li>Processos de importação em tempo real</li><li>Alertas para cada função da equipe</li><li>Integrado ao Sigraweb</li></ul></div><form class="lgfm" id="lgform" role="dialog" aria-modal="true" aria-labelledby="lgtit" novalidate><div><h2 id="lgtit">${tit}</h2><p class="note">${sub}</p></div>${corpo}${L.err?`<p class="err" role="alert" style="margin:0">${esc(L.err)}</p>`:''}${L.ok?`<p class="note" role="status" style="margin:0;color:var(--ok)">${esc(L.ok)}</p>`:''}<div class="acts lgacts">${bt}</div>${L.modo==='entrar'?'<p class="note" style="margin:0;text-align:center"><button type="button" class="lnk" data-a="lgmodo" data-x="reset">Esqueci a senha</button></p>':''}<p class="lgrod">© ${new Date().getFullYear()} Aduana · Acesso restrito à equipe</p></form></div></div>`};
 entrar=async function(){const L=S.login;if(!L||L.busy)return;const v=id=>(document.getElementById(id)||{}).value||'';L.err='';L.ok='';
   try{if(L.modo==='entrar'){L.email=v('lge').trim();L.busy=true;await auth.signInWithEmailAndPassword(L.email,v('lgp'))}
     else if(L.modo==='criar'){if(!/primeiro-acesso/.test(location.hash)){L.modo='entrar';redraw();return}const n=v('lgn').trim(),s=v('lgs').trim();L.email=v('lge').trim();if(!n||!s){L.err='Informe nome e sobrenome.';redraw();return}L.busy=true;L.pend={n,s};const c=await auth.createUserWithEmailAndPassword(L.email,v('lgp'));await criarPerfil(c.user,n,s)}
