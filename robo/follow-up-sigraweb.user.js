@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Follow-Up Aduana ⇄ Sigraweb
 // @namespace    jefflino7.follow-up
-// @version      1.7.1
+// @version      1.8.0
 // @description  Lê os processos de importação do Sigraweb e mantém o Follow-Up Operacional atualizado em tempo real.
 // @match        https://app.sigraweb.com/*
 // @require      https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js
@@ -22,7 +22,7 @@ const CFG=window.FU_FIREBASE_ROBO||/*CONFIG*/{
   messagingSenderId: "190832528163",
   appId: "1:190832528163:web:38372dcdbcf580775e1a96"
 }/*FIM*/;
-const VER='1.7.0',EMP='106827',API='https://api.sigraweb.com',CICLO=10*60e3,LEASE=4*60e3,NL=16,ESPERA=350;
+const VER='1.8.0',EMP='106827',API='https://api.sigraweb.com',CICLO=10*60e3,LEASE=4*60e3,NL=16,ESPERA=350;
 const chave=c=>String(c).replace(/[^A-Za-z0-9-]/g,'_'),lote=k=>{let h=0;for(const ch of k)h=(h*31+ch.charCodeAt(0))>>>0;return String(h%NL)};
 const pad=n=>String(n).padStart(2,'0'),dia=s=>{if(!s)return'';const t=new Date(s);return isNaN(t)?'':t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),ABA=Math.random().toString(36).slice(2,10),tms=v=>v&&v.toMillis?v.toMillis():typeof v==='number'?v:0;
@@ -48,7 +48,10 @@ async function lista(pagina){const H=svc('$http');if(!H)throw new Error('Sigrawe
   catch(e){const m=e&&e.data&&(e.data.message||e.data.erro||e.data)||e&&e.statusText||e;throw new Error('Sigra Insights recusou a consulta: '+String(typeof m==='object'?JSON.stringify(m):m).slice(0,160))}
   PAG.total=+(r&&(r.total_registros||r.totalRegistros))||PAG.total;PAG.paginas=+(r&&(r.total_paginas||r.totalPaginas))||PAG.paginas;return (r&&r.registros)||[]}
 const assin=x=>{const o={};Object.keys(x).sort().forEach(k=>{if(k[0]!=='_'&&k[0]!=='$')o[k]=x[k]});const t=JSON.stringify(o);let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))>>>0;return h.toString(36)};
-async function detalhe(id){const H=svc('$http');if(!H)throw new Error('Sigraweb ainda carregando');const r=await H.get(BASE()+'/empresa/'+EMP+'/importacao/'+id);return r.data}
+/* o Sigraweb manda objetos repetidos como referência {"@ref":"N"} (JSOG); resolve para o objeto completo */
+function semRef(raiz){const ids=new Map(),vis=new Set();(function idx(o){if(!o||typeof o!=='object'||vis.has(o))return;vis.add(o);if(o['@id']!=null)ids.set(String(o['@id']),o);for(const k in o)idx(o[k])})(raiz);
+  const vis2=new Set();(function res(o){if(!o||typeof o!=='object'||vis2.has(o))return;vis2.add(o);for(const k in o){const v=o[k];if(v&&typeof v==='object'&&v['@ref']!=null&&Object.keys(v).length===1){const al=ids.get(String(v['@ref']));if(al)o[k]=al}else res(v)}})(raiz);return raiz}
+async function detalhe(id){const H=svc('$http');if(!H)throw new Error('Sigraweb ainda carregando');const r=await H.get(BASE()+'/empresa/'+EMP+'/importacao/'+id);return semRef(r.data)}
 
 /* ---------- de processo do Sigraweb para linha do Follow-Up ---------- */
 const nome=o=>o&&typeof o==='object'?(o.nome||o.razaoSocial||''):(o||'');
