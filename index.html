@@ -321,7 +321,7 @@ f('transp','Transportadora','p','de','t',['TRANSPORTADOR','TRANSPORTADOR LOCAL']
 f('pgarm','Pgto armazenagem','m','de','t',['PAGAMENTO ARMAZENAGEM']),
 f('vcarm','Vencto armazenagem','m','de','d',['VENCIMENTO ARMAZENAGEM']),
 f('nfe','NF-e','n','de','d',['NFE','NOTA FISCAL','DATA NF E']),
-f('agend','Entrega agendada / Carregamento','p','en','d',['ENTREGA AGENDADA','DATA AGENDAMENTO','AGENDAMENTO','CARREGAMENTO','DATA CARREGAMENTO']),
+f('agend','Lib. carregamento','p','en','d',['ENTREGA AGENDADA CARREGAMENTO','LIB CARREGAMENTO','LIBERACAO CARREGAMENTO','ENTREGA AGENDADA','DATA AGENDAMENTO','AGENDAMENTO','CARREGAMENTO','DATA CARREGAMENTO']),
 f('entrega','Data Entrega','p','en','d',['ENTREGA','DATA DE ENTREGA']),
 f('chegcli','Chegada no importador','p','en','d',['CHEGADA IMPORTADOR','CHEGADA NO IMPORTADOR','CHEGADA CLIENTE']),
 f('saida','Saída do recinto','p','en','d',['SAIDA RECINTO','DATA SAIDA RECINTO','SAIDA DO RECINTO']),
@@ -332,7 +332,7 @@ f('pend','Última Pendência','p','en','t',['ULTIMA PENDENCIA']),f('resppend','R
 f('descricao','Resumo da mercadoria','p','pr','t',['DESCRICAO RESUMIDA','DESCRICAO','MERCADORIA']),
 f('fatcom','Fatura / Doc. Instrução','p','pr','t',['FATURA DOC INSTRUCAO','FATURA','FATURA COMERCIAL','LISTA FATURA DOC INSTRUCAO']),
 f('stduimp','Status da DUIMP','p','re','t',['STATUS DA DUIMP','SITUACAO DA DUIMP','SITUACAO DUIMP']),
-f('obs','Observação','n','en','x',['OBSERVACOES','OBS']),
+f('obs','Obs. do Follow-Up','n','en','x',['OBSERVACOES','OBS','OBSERVACAO','OBS DO FOLLOW UP']),
 f('modal','Modal','n','pr','o',['VIA DE TRANSPORTE','VIA TRANSPORTE','TIPO DE TRANSPORTE']),
 f('status','Status','p','pr','t',['STATUS','SITUACAO ATUAL','SITUACAO']),
 ];
@@ -351,15 +351,13 @@ f('acum','Demurrage acumulada','c','ct'),
 const EXTRA=f('analista','Analista responsável','p','x','t',['ANALISTA','RESPONSAVEL','ANALISTA RESPONSAVEL']);
 const IMPF=[...F,EXTRA,...FC.filter(x=>x.o!=='c'&&x.k!=='inicio')];
 const SEG=['','Aguardando liberação','Sim','Não'],LCL=['','LCL','FCL'],MODAIS=['Marítimo','Aéreo','Rodoviário'];
-const BASEC=['codigo','importador','ref','exportador','bl','navio','bandeira','cont','tamcont','lcl','porto'],DATASC=['chegada','presenca','registro','duimp','canal'];
 const COLS={ab:['codigo','importador','ref','exportador','criacao','porto','prevemb','etd','eta','pais','modal','seguro','numdata','numval','obs','pend','status'],
-pr:[...BASEC,'descricao','prevemb','etd','eta','pais','seguro','transp','obs','pend','modal','status'],
-ch:[...BASEC,'chegada','presenca','pais','armazem','seguro','transp','obs','pend','modal','status'],
-re:[...BASEC,...DATASC,'stduimp','pais','armazem','seguro','transp','obs','pend','modal','status'],
-de:[...BASEC,...DATASC,'stduimp','desemb','pais','armazem','seguro','transp','agend','obs','pend','modal','status'],
-en:[...BASEC,...DATASC,'stduimp','desemb','pais','armazem','seguro','transp','agend','saida','entrega','chegcli','obs','pend','modal','status'],
-sf:['codigo','importador','ref','exportador','duimp','desemb','agend','saida','entrega','chegcli','transp','nfe','fatura','obs','pend','modal','status'],
-fa:['codigo','importador','ref','exportador','duimp','desemb','entrega','chegcli','solfech','fatura','obs','modal','status'],
+pr:['codigo','importador','ref','exportador','bl','navio','bandeira','cont','tamcont','lcl','porto','descricao','etd','eta','pais','seguro','numdata','dest','obs','status','pend','modal'],
+ch:['codigo','importador','ref','exportador','bl','navio','cont','tamcont','lcl','descricao','chegada','presenca','armazem','seguro','numdata','dest','transp','obs','status','pend','modal'],
+re:['codigo','importador','ref','exportador','bl','navio','cont','tamcont','lcl','descricao','chegada','registro','duimp','canal','stduimp','armazem','transp','obs','status','pend','modal'],
+de:['codigo','importador','ref','exportador','bl','navio','cont','tamcont','lcl','chegada','registro','duimp','canal','stduimp','desemb','armazem','transp','agend','obs','status','pend','modal'],
+en:['codigo','importador','ref','exportador','bl','navio','cont','duimp','stduimp','desemb','armazem','transp','agend','saida','entrega','chegcli','obs','status','pend','modal'],
+fa:['codigo','importador','ref','exportador','duimp','desemb','entrega','chegcli','solfech','fatura','obs','status','pend','modal'],
 ok:['codigo','importador','ref','exportador','bl','eta','chegada','registro','duimp','desemb','entrega','solfech','fatura','encerr','obs','modal','status']};
 const REGRA={ab:'Ainda sem embarque no Sigraweb. Sai quando o Embarque é informado.',pr:'Embarcado. Sai quando a Chegada no Brasil é lançada.',ch:'Chegou ou tem presença de carga. Sai quando a DUIMP é registrada.',re:'Registrada. Sai com a Liberação (desembaraço).',de:'Desembaraçado. Sai com a Liberação para carregamento.',en:'Liberado para carregamento ou já entregue. Sai quando a Solicitação de fechamento é lançada no Sigraweb (Follow-up › Conclusão).',fa:'Fechamento solicitado ao faturamento. Sai com o Fechamento financeiro.',ok:'Fechamento financeiro feito no Sigraweb (situação Encerrados).'};
 const fimMot=r=>isISO(val(r,'encerr'))?'Fechado':norm(val(r,'status'))==='ENCERRADOS'?'Encerrado no Sigra':isISO(val(r,'solfech'))?'Fechamento solicitado':isISO(val(r,'entrega'))?'Entregue':'';
@@ -582,7 +580,7 @@ function ckData(r){const v=k=>val(r,k),d=k=>isISO(v(k))?br(v(k)):'',cs=conts(r),
   ['Embarque',[it('Fatura comercial recebida'),it('Packing list recebido'),it('Conhecimento de embarque recebido',v('bl'),[v('bl'),d('bldata')].filter(Boolean).join(' · '),0,'bl'),it('Seguro verificado',seg==='Sim'||seg==='Não',seg==='Sim'?'Com seguro, liberado':seg==='Não'?'Sem seguro':seg?'Aguardando liberação':'',0,'seguro'),it('LI/LPCO, se houver')]],
   ['Chegada',[it('Chegada',v('chegada'),d('chegada'),0,'chegada'),it('Presença de carga',v('presenca'),d('presenca'),0,'presenca'),it('Destinação',v('dest'),d('dest'),0,'dest'),it('MAPA',v('mapa'),d('mapa'),0,'mapa')]],
   ['Registro',[it('DUIMP registrada',v('registro'),[d('registro'),v('duimp')].filter(Boolean).join(' · '),0,'registro'),it('Canal',v('canal'),v('canal'),0,'canal'),it('ICMS/exoneração',v('icms'),d('icms')||v('icms'),0,'icms'),it('Armazenagem paga',v('pgarm'),[v('pgarm'),d('vcarm')?'vence '+d('vcarm'):''].filter(Boolean).join(' · '),0,'pgarm')]],
-  ['Liberação',[it('Desembaraço',v('desemb'),d('desemb'),0,'desemb'),it('NF-e',v('nfe'),d('nfe'),0,'nfe'),it('Entrega agendada / carregamento',v('agend'),d('agend'),0,'agend'),it('Devolução do container',cs.length&&devs.length===cs.length,cs.length?devs.length+' de '+cs.length+' devolvido'+(cs.length>1?'s':''):'',!mar,'__devol'),it('Entrega',v('entrega'),d('entrega'),0,'entrega')]],
+  ['Liberação',[it('Desembaraço',v('desemb'),d('desemb'),0,'desemb'),it('NF-e',v('nfe'),d('nfe'),0,'nfe'),it('Lib. carregamento',v('agend'),d('agend'),0,'agend'),it('Devolução do container',cs.length&&devs.length===cs.length,cs.length?devs.length+' de '+cs.length+' devolvido'+(cs.length>1?'s':''):'',!mar,'__devol'),it('Entrega',v('entrega'),d('entrega'),0,'entrega')]],
   ['Fechamento',[it('Faturamento',v('fatura'),d('fatura'),0,'fatura'),it('Encerramento no Sigra',v('encerr'),d('encerr'),0,'encerr')]]];
   const mm=S.manual[r.codigo]||{},w=mm.__who||{},vis=k=>{if(k==='__dig'){if(mm.__dig)return{v:iniDe(mm.__dig.u),q:mm.__dig.d};k='numdata'}if(k==='__devol'){const l=cs.map(n=>w['ct:'+n+':devol']).filter(Boolean);return l.length?{v:[...new Set(l.map(x=>iniDe(x.u)))].join('/'),q:l.map(x=>x.q).sort().pop()}:null}const x=w[k];if(x)return{v:iniDe(x.u),q:x.q};return lockedVal(r,k)?{v:'Sigra'}:null};
   sec.forEach(x=>x[1].forEach(i=>{if(!i.ok||!i.k)return;const z=vis(i.k);i.vis=z?z.v:'';if(z&&z.q&&!/\d{2}\/\d{2}\/\d{4}/.test(i.info))i.info=[i.info,br(z.q)].filter(Boolean).join(' · ')}));
