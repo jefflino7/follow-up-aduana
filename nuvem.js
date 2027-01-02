@@ -56,7 +56,7 @@ function assinar(){N.unsub.forEach(u=>{try{u()}catch(e){}});N.unsub=[];
   N.unsub.push(db.collection('fu_robo').doc('estado').onSnapshot(d=>{N.robo=d.exists?d.data():null;atualizaSrc();tela()},()=>{}));
   N.unsub.push(db.collection('fu_robo').doc('api').onSnapshot(d=>{N.api=d.exists?d.data():null;tela()},()=>{}))}
 function irParaFila(){if(!N.irFila||!N.carregou||!N.cfgOk)return;N.irFila=false;try{const p=euEquipe();if(p&&funcoesDe(p).length&&!funcoesDe(p).some(f=>f.todos)){S.v='fila';S.pop=false}}catch(e){}}
-function atualizaSrc(){const r=N.robo&&N.robo.ultima,em=r&&tms(r.em);S.src={nome:'Sigraweb',total:S.rows.length,em:em?new Date(em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'aguardando o robô'}}
+function atualizaSrc(){const r=N.robo&&N.robo.ultima,em=r&&tms(r.em);S.srcMs=em||0;S.src={nome:'Sigraweb',total:S.rows.length,em:em?new Date(em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'aguardando o robô'}}
 function erro(e){S.msg=e&&e.code==='permission-denied'?'Seu acesso ainda não foi liberado pelo administrador.':'Falha na conexão com a nuvem: '+(e&&e.message||e);tela()}
 
 /* ---------- presença ---------- */
