@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Follow-Up Aduana ⇄ Sigraweb
 // @namespace    jefflino7.follow-up
-// @version      1.8.0
+// @version      1.9.0
 // @description  Lê os processos de importação do Sigraweb e mantém o Follow-Up Operacional atualizado em tempo real.
 // @match        https://app.sigraweb.com/*
 // @require      https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js
@@ -22,7 +22,7 @@ const CFG=window.FU_FIREBASE_ROBO||/*CONFIG*/{
   messagingSenderId: "190832528163",
   appId: "1:190832528163:web:38372dcdbcf580775e1a96"
 }/*FIM*/;
-const VER='1.8.0',EMP='106827',API='https://api.sigraweb.com',CICLO=10*60e3,LEASE=4*60e3,NL=16,ESPERA=350;
+const VER='1.9.0',EMP='106827',API='https://api.sigraweb.com',CICLO=10*60e3,LEASE=4*60e3,NL=16,ESPERA=350;
 const chave=c=>String(c).replace(/[^A-Za-z0-9-]/g,'_'),lote=k=>{let h=0;for(const ch of k)h=(h*31+ch.charCodeAt(0))>>>0;return String(h%NL)};
 const pad=n=>String(n).padStart(2,'0'),dia=s=>{if(!s)return'';const t=new Date(s);return isNaN(t)?'':t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),ABA=Math.random().toString(36).slice(2,10),tms=v=>v&&v.toMillis?v.toMillis():typeof v==='number'?v:0;
@@ -56,10 +56,14 @@ async function detalhe(id){const H=svc('$http');if(!H)throw new Error('Sigraweb 
 /* ---------- de processo do Sigraweb para linha do Follow-Up ---------- */
 const nome=o=>o&&typeof o==='object'?(o.nome||o.razaoSocial||''):(o||'');
 function modal(p){const n=String(nome(p.modal)).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();return n.startsWith('MAR')?'Marítimo':n.startsWith('AER')?'Aéreo':n.startsWith('ROD')?'Rodoviário':/^MI/.test(p.codigo)?'Marítimo':/^AI/.test(p.codigo)?'Aéreo':/^MR|^RI/.test(p.codigo)?'Rodoviário':''}
+/* resumo da mercadoria: descrições dos itens das faturas (sem repetir), até 3 + quantos faltam */
+function mercDe(p){const F=[].concat(p.faturas||[],p.faturasDto||[]),its=[];F.forEach(f=>{if(!f)return;[].concat(f.itens||[],f.itensDto||[],f.itensFatura||[],f.produtos||[]).forEach(i=>{if(i)its.push(i)})});
+  const ds=[],vis=new Set();its.forEach(i=>{let d=i.descricao||i.descricaoMercadoria||i.descricaoProduto||(i.produto&&(i.produto.descricao||i.produto.nome))||i.nome||'';d=String(d).replace(/\s+/g,' ').trim();const k=d.toUpperCase().slice(0,40);if(d&&!vis.has(k)){vis.add(k);ds.push(d.length>70?d.slice(0,68)+'…':d)}});
+  if(!ds.length)return'';return ds.slice(0,3).join(' · ')+(ds.length>3?' · +'+(ds.length-3)+' '+(ds.length-3===1?'item':'itens'):'')+(its.length>1?' ('+its.length+' itens)':'')}
 function mapear(p){const c=p.cctMaritimo||p.cct||{},fat=(p.faturas||[])[0],conts=(p.containers||[]).filter(Boolean),nums=(p.numerarios||[]).filter(n=>n&&n.valorBrl!=null);
   const tam=[...new Set(conts.map(x=>String(nome(x.tamanho)||x.tamanho||x.tipoTamanho||'').replace(/\D+$/,'')).filter(Boolean))];
   const fatDocs=(p.documentosInstrucao||[]).filter(d=>/FATURA/i.test(nome(d.tipoDocumentoInstrucao)||String(d.tipoDocumentoInstrucao||''))).map(d=>d.numero).filter(Boolean);
-  const r={codigo:p.codigo,idsigra:String(p.id),importador:nome(p.parceiro),ref:p.codigoCliente,exportador:fat?nome(fat.fornecedor)||fat.exportadorOperacional:c.embarcadorEstrangeiro,pais:nome(p.paisProcedencia),
+  const r={codigo:p.codigo,idsigra:String(p.id),importador:nome(p.parceiro),ref:p.codigoCliente,exportador:fat?nome(fat.fornecedor)||fat.exportadorOperacional:c.embarcadorEstrangeiro,merc:mercDe(p),pais:nome(p.paisProcedencia),
     bl:p.docCarga,ce:p.ceMercante&&p.ceMercante!=='0'?p.ceMercante:'',bldata:dia(c.dtEmissao||p.dtEmbarque),navio:p.nomeVeiculo,porto:p.localEmbarque,etd:dia(p.dtEmbarque),prevemb:dia(p.dtPrevisaoEmbarque),eta:dia(p.dtPrevisaoChegada),
     chegada:dia(p.dtChegadaBrasil),presenca:dia(p.dtPresencaCarga),armazem:nome(p.recinto),entrada:dia(p.dtEntradaRecinto),registro:dia(p.dtRegistro),duimp:p.cdDi,canal:p.canalRfb,desemb:dia(p.dtLiberacao),
     icms:dia(p.dtExoneracaoIcms||p.dtExoneracao),transp:nome(p.transportador)||nome(p.transportadorLocal),agend:dia(p.dtLiberacaoCarregamento),entrega:dia(p.dtEntregaTransportador),chegcli:dia(p.dtChegadaCliente),
